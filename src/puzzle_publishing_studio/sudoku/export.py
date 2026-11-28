@@ -20,8 +20,11 @@ def batch_to_dict(batch: BatchResult) -> dict[str, Any]:
             "seed": batch.seed_used,
             "target_clues": batch.config.target_clues,
             "min_clues": batch.config.min_clues,
+            "max_clues": batch.config.max_clues,
             "generation_attempts": batch.attempts,
             "generated_at": batch.generated_at,
+            "book_id": batch.config.book_id,
+            "stats": batch.stats.as_dict(),
         },
         "puzzles": [
             {
@@ -29,6 +32,9 @@ def batch_to_dict(batch: BatchResult) -> dict[str, Any]:
                 "puzzle": item.puzzle,
                 "solution": item.solution,
                 "clue_count": item.clue_count,
+                "exact_fingerprint": item.exact_fingerprint,
+                "canonical_fingerprint": item.canonical_fingerprint,
+                "logical_stats": item.logical_stats.as_dict(),
                 "validation": {
                     "unique_solution": item.unique_solution,
                     "logical_solvable": item.logical_solvable,

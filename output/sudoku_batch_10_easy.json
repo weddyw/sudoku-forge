@@ -7,8 +7,23 @@
     "seed": 424242,
     "target_clues": 36,
     "min_clues": 30,
+    "max_clues": 45,
     "generation_attempts": 10,
-    "generated_at": "2026-11-28T16:51:02.235329+00:00"
+    "generated_at": "2026-11-28T19:20:30.282762+00:00",
+    "book_id": "phase1-batch10",
+    "stats": {
+      "generation_seconds": 0.6288,
+      "attempts": 10,
+      "failed_attempts": 0,
+      "duplicate_rejections": 0,
+      "persistent_duplicate_rejections": 0,
+      "accepted": 10,
+      "clue_distribution": {
+        "36": 10
+      },
+      "validation_passed": 10,
+      "validation_failed": 0
+    }
   },
   "puzzles": [
     {
@@ -216,6 +231,14 @@
         ]
       ],
       "clue_count": 36,
+      "exact_fingerprint": "001360070000001020000705100900070643070006512060500890030940200090013780007600904",
+      "canonical_fingerprint": "001230040000001050000406100700040382040003615030600970020780500070012490004300708",
+      "logical_stats": {
+        "naked_singles": 12,
+        "hidden_singles": 33,
+        "total_steps": 45,
+        "solved": true
+      },
       "validation": {
         "unique_solution": true,
         "logical_solvable": true,
@@ -428,6 +451,14 @@
         ]
       ],
       "clue_count": 36,
+      "exact_fingerprint": "270000005800060900403500627540003060008475090700000050060102509107000204982004000",
+      "canonical_fingerprint": "120000003400050600708300512370008050004723060200000030050901306902000107641007000",
+      "logical_stats": {
+        "naked_singles": 8,
+        "hidden_singles": 37,
+        "total_steps": 45,
+        "solved": true
+      },
       "validation": {
         "unique_solution": true,
         "logical_solvable": true,
@@ -640,6 +671,14 @@
         ]
       ],
       "clue_count": 36,
+      "exact_fingerprint": "905040600080065000006200003359000780040029000802030109207050030538002400690003200",
+      "canonical_fingerprint": "102030400050042000004600007721000850030061000506070901608020070275006300410007600",
+      "logical_stats": {
+        "naked_singles": 10,
+        "hidden_singles": 35,
+        "total_steps": 45,
+        "solved": true
+      },
       "validation": {
         "unique_solution": true,
         "logical_solvable": true,
@@ -852,6 +891,14 @@
         ]
       ],
       "clue_count": 36,
+      "exact_fingerprint": "507061908900080600800900002030207080600000020780610309204000093190028700000500201",
+      "canonical_fingerprint": "102034506500060300600500007080702060300000070260340805709000058450076200000100704",
+      "logical_stats": {
+        "naked_singles": 10,
+        "hidden_singles": 35,
+        "total_steps": 45,
+        "solved": true
+      },
       "validation": {
         "unique_solution": true,
         "logical_solvable": true,
@@ -1064,6 +1111,14 @@
         ]
       ],
       "clue_count": 36,
+      "exact_fingerprint": "804000006500104930230000814641379000000000063080046090408090001060008050002560040",
+      "canonical_fingerprint": "102000003400502670870000152325796000000000037010023060201060005030001040008430020",
+      "logical_stats": {
+        "naked_singles": 8,
+        "hidden_singles": 37,
+        "total_steps": 45,
+        "solved": true
+      },
       "validation": {
         "unique_solution": true,
         "logical_solvable": true,
@@ -1276,6 +1331,14 @@
         ]
       ],
       "clue_count": 36,
+      "exact_fingerprint": "078214950200000100004895000109482070402000060780100402007900000000070320036020008",
+      "canonical_fingerprint": "012345670300000400005267000406523010503000080120400503001600000000010930098030002",
+      "logical_stats": {
+        "naked_singles": 9,
+        "hidden_singles": 36,
+        "total_steps": 45,
+        "solved": true
+      },
       "validation": {
         "unique_solution": true,
         "logical_solvable": true,
@@ -1488,6 +1551,14 @@
         ]
       ],
       "clue_count": 36,
+      "exact_fingerprint": "000800040683005007090060000019084060546702800300950200000601058460030090051000073",
+      "canonical_fingerprint": "000100020314005006070030000087012030523609100400750900000308051230040070058000064",
+      "logical_stats": {
+        "naked_singles": 13,
+        "hidden_singles": 32,
+        "total_steps": 45,
+        "solved": true
+      },
       "validation": {
         "unique_solution": true,
         "logical_solvable": true,
@@ -1700,6 +1771,14 @@
         ]
       ],
       "clue_count": 36,
+      "exact_fingerprint": "050090060600000509079065000501037046740052008900014305000000000235100694000500120",
+      "canonical_fingerprint": "010020030300000102042031000105064073470018009200057601000000000861500327000100580",
+      "logical_stats": {
+        "naked_singles": 15,
+        "hidden_singles": 30,
+        "total_steps": 45,
+        "solved": true
+      },
       "validation": {
         "unique_solution": true,
         "logical_solvable": true,
@@ -1912,6 +1991,14 @@
         ]
       ],
       "clue_count": 36,
+      "exact_fingerprint": "903264718080093406000007590006040300802006001000070602690000000027005139000400007",
+      "canonical_fingerprint": "102345678080012504000006910004050200803004007000060403410000000036009721000500006",
+      "logical_stats": {
+        "naked_singles": 12,
+        "hidden_singles": 33,
+        "total_steps": 45,
+        "solved": true
+      },
       "validation": {
         "unique_solution": true,
         "logical_solvable": true,
@@ -2124,6 +2211,14 @@
         ]
       ],
       "clue_count": 36,
+      "exact_fingerprint": "500420001082000340003100000004000900608012000250048163700094200009007504405060039",
+      "canonical_fingerprint": "100230004053000620006400000002000700805043000310025486900072300007009102201080067",
+      "logical_stats": {
+        "naked_singles": 5,
+        "hidden_singles": 40,
+        "total_steps": 45,
+        "solved": true
+      },
       "validation": {
         "unique_solution": true,
         "logical_solvable": true,

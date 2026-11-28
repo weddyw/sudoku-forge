@@ -2,114 +2,125 @@
 
 Modular toolkit for generating professional, print-ready puzzle books for Amazon KDP.
 
-**Phase 1 (this release):** a mathematically verified Sudoku generation engine. No GUI, PDF, cover art, or external API integration yet.
+**Phase 1:** mathematically verified Sudoku generation engine  
+**Phase 2:** engine hardening + print-ready PDF interiors (this release)
+
+No GUI, cover generator, word-search engine, external API, or automated publishing yet.
 
 ## Features
 
-- Randomized valid 9×9 Sudoku solution grids
-- Puzzle creation by controlled clue removal
-- Exact-one-solution verification via backtracking
-- Separate logical solver (naked singles + hidden singles) for easy difficulty
-- Batch generation with seed control, quantity control, and duplicate prevention
-- JSON export of puzzles, solutions, clue counts, and validation results
-- Generation attempt limits and structured error handling
-- Modular layout so future puzzle types can plug in beside `sudoku/`
+### Engine
+- Randomized valid 9×9 Sudoku solutions
+- Easy puzzles via clue removal (unique + naked/hidden singles only)
+- Configurable clue range (`min` / `target` / `max`)
+- Logical solving statistics (naked singles, hidden singles, total steps)
+- Exact + **canonical** fingerprints (digit-renaming equivalents)
+- Persistent SQLite fingerprint store across book runs
+- Stress-test command for 1,000 independently re-validated puzzles
+- Never silently accepts invalid puzzles or relaxes easy-only rules
+
+### Publishing
+- ReportLab vector PDF interiors (8.5×11 in, B&W, no bleed)
+- Atkinson Hyperlegible Regular/Bold embedded (OFL license retained)
+- Large-print defaults: body 18 pt, puzzle digits 30 pt, minimum 16 pt
+- Mirrored inside/outside margins for odd/even pages
+- Editable front-matter text files
+- Automated PDF QA + PNG page previews
+
+### Canonical fingerprint limitation
+Canonical fingerprints detect **digit renaming** only. They do **not** detect rotations, reflections, band/stack permutations, or transpose equivalents.
 
 ## Requirements
 
 - Python **3.11+**
-- Optional: `pytest` for the test suite
-
-No paid services or heavy third-party runtime dependencies.
+- Dependencies: `reportlab`, `pypdf`, `pymupdf`
+- Fonts in `assets/fonts/` (Atkinson Hyperlegible + OFL text)
 
 ## Installation
 
 ```bash
 python -m venv .venv
-source .venv/bin/activate   # Windows: .venv\Scripts\activate
+source .venv/bin/activate   # Windows PowerShell: .venv\Scripts\Activate.ps1
 pip install -e ".[dev]"
 ```
 
-## Generate puzzles
+## CLI
+
+### Generate a JSON batch
 
 ```bash
-# 10 easy puzzles (default), write JSON to output/sudoku_batch.json
-python -m puzzle_publishing_studio --quantity 10 --seed 424242
-
-# Or use the console script after install
-pps-sudoku -n 10 -s 424242 -o output/sudoku_batch.json
+python -m puzzle_publishing_studio generate -n 10 -s 424242 \
+  --target-clues 36 --min-clues 30 --max-clues 45 \
+  -o output/sudoku_batch.json
 ```
 
-### Useful options
+### Stress test (1,000 puzzles)
 
-| Flag | Description | Default |
-|------|-------------|---------|
-| `-n` / `--quantity` | Number of puzzles | `10` |
-| `-s` / `--seed` | RNG seed for reproducibility | random |
-| `--target-clues` | Preferred remaining clues | `36` |
-| `--min-clues` | Hard floor on clues | `30` |
-| `--max-attempts` | Max generation attempts for the batch | `100` |
-| `-o` / `--output` | JSON output path | `output/sudoku_batch.json` |
-
-## JSON output shape
-
-```json
-{
-  "metadata": {
-    "puzzle_type": "sudoku",
-    "difficulty": "easy",
-    "quantity_generated": 10,
-    "seed": 424242,
-    "generated_at": "..."
-  },
-  "puzzles": [
-    {
-      "id": 1,
-      "puzzle": [[...9 rows...]],
-      "solution": [[...9 rows...]],
-      "clue_count": 36,
-      "validation": {
-        "unique_solution": true,
-        "logical_solvable": true,
-        "solution_matches": true,
-        "accepted": true
-      }
-    }
-  ]
-}
+```bash
+python -m puzzle_publishing_studio stress-test -n 1000 -s 20261128 \
+  -o output/stress_test_report.json
 ```
 
-## Run tests
+### Build a print-ready book PDF
+
+```bash
+# Internal 10-puzzle layout sample
+python -m puzzle_publishing_studio build-book -n 10 -s 424242 \
+  --book-id sudoku-sample-10 \
+  --pdf output/sudoku_sample_10.pdf \
+  --json output/sudoku_sample_10.json \
+  --qa-report output/qa_report_sample_10.json \
+  --preview-dir output/previews \
+  --fingerprint-db output/sample_fingerprints.sqlite3
+
+# 100-puzzle publication interior (154 pages)
+python -m puzzle_publishing_studio build-book -n 100 -s 424242 \
+  --book-id sudoku-book-100 \
+  --pdf output/sudoku_book_100.pdf \
+  --json output/sudoku_book_100.json \
+  --qa-report output/qa_report.json \
+  --preview-dir output/previews \
+  --fingerprint-db output/book_fingerprints.sqlite3
+```
+
+Legacy flat flags still work for generation: `python -m puzzle_publishing_studio -n 10 -s 424242`.
+
+## Default book specification
+
+| Setting | Value |
+|--------|--------|
+| Title | Big & Easy Sudoku for Seniors |
+| Subtitle | 100 Large-Print Puzzles for Beginners with Easy-to-Read Solutions |
+| Trim | 8.5 × 11 in (612 × 792 pt) |
+| Front matter | 4 pages (editable under `content/front_matter/`) |
+| Puzzles | 100 (1 per page) |
+| Solutions | 2 per page |
+| Total pages | 154 |
+| Inside / outside margins | 0.75 in / 0.625 in (mirrored) |
+| Top / bottom margins | 0.75 in |
+| Grid | ~7 in square |
+| Font | Atkinson Hyperlegible (embedded) |
+
+Publisher and ISBN fields are optional and left blank unless you supply them. Front-matter files must not invent ISBNs or medical claims.
+
+## Tests
 
 ```bash
 pytest -v
 ```
 
-The Phase 1 acceptance test (`tests/test_phase1_batch10.py`) generates **10** easy puzzles with seed `424242`, verifies uniqueness + logical solvability for each, checks for duplicates, and writes `output/sudoku_batch_10_easy.json`.
-
 ## Project layout
 
 ```
+assets/fonts/                 # Atkinson Hyperlegible + OFL license
+content/front_matter/         # editable title/copyright/rules/example text
 src/puzzle_publishing_studio/
-  core/                 # shared exceptions / future shared types
-  sudoku/
-    grid.py             # grid helpers
-    generator.py        # solution + puzzle generation
-    batch.py            # seeded batch generation + dedup
-    export.py           # JSON export
-    solvers/
-      backtracking.py   # uniqueness / full solve
-      logical.py        # naked + hidden singles
-  cli.py
+  sudoku/                     # generation, solvers, fingerprints, stress test
+  publishing/                 # book spec, PDF builder, QA, previews
 tests/
+output/                       # generated JSON/PDF/QA artifacts
 ```
-
-## Algorithm notes
-
-1. **Solution:** fill the three diagonal 3×3 boxes with shuffled digits, then complete the grid with randomized backtracking.
-2. **Puzzle:** remove clues in shuffled order while each candidate still has exactly one solution **and** is solvable by naked/hidden singles alone.
-3. **Easy only:** puzzles that require guessing or advanced techniques are rejected.
 
 ## License
 
-MIT
+MIT for project code. Atkinson Hyperlegible fonts are under the SIL Open Font License (see `assets/fonts/OFL-AtkinsonHyperlegible.txt`).

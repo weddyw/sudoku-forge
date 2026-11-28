@@ -1,0 +1,24 @@
+{
+  "quantity_requested": 1000,
+  "quantity_generated": 1000,
+  "seed": 20261128,
+  "generation_seconds": 51.0879,
+  "validation_seconds": 3.981,
+  "total_seconds": 55.0688,
+  "passed": true,
+  "failed_validations": [],
+  "batch_stats": {
+    "generation_seconds": 51.084,
+    "attempts": 1000,
+    "failed_attempts": 0,
+    "duplicate_rejections": 0,
+    "persistent_duplicate_rejections": 0,
+    "accepted": 1000,
+    "clue_distribution": {
+      "36": 1000
+    },
+    "validation_passed": 1000,
+    "validation_failed": 0
+  },
+  "generated_at": "2026-11-28T19:19:54.848996+00:00"
+}

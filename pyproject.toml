@@ -4,16 +4,20 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "puzzle-publishing-studio"
-version = "0.1.0"
-description = "Modular puzzle book generation toolkit — Phase 1: Sudoku engine"
+version = "0.2.0"
+description = "Modular puzzle book generation toolkit — Phase 2: Sudoku engine + PDF interiors"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
 authors = [{ name = "Puzzle Publishing Studio" }]
-dependencies = []
+dependencies = [
+  "reportlab>=4.0",
+  "pypdf>=4.0",
+  "pymupdf>=1.24",
+]
 
 [project.optional-dependencies]
-dev = ["pytest>=7.4"]
+dev = ["pytest>=7.4", "Pillow>=10.0"]
 
 [project.scripts]
 pps-sudoku = "puzzle_publishing_studio.cli:main"

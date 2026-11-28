@@ -1,0 +1,15 @@
+How to Play Sudoku
+
+Sudoku is a number puzzle played on a 9×9 grid divided into nine 3×3 boxes.
+
+Rules:
+1. Place the digits 1 through 9 in the empty cells.
+2. Each row must contain the digits 1 through 9 with no repeats.
+3. Each column must contain the digits 1 through 9 with no repeats.
+4. Each 3×3 box must contain the digits 1 through 9 with no repeats.
+
+Tips for beginners:
+- Start with rows, columns, or boxes that already have many clues filled in.
+- Look for a cell that has only one possible digit. That is called a naked single.
+- Look for a digit that can fit in only one empty cell of a row, column, or box. That is called a hidden single.
+- The puzzles in this book are designed to be solvable with these beginner techniques. No guessing is required.

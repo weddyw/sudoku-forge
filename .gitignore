@@ -9,4 +9,6 @@ dist/
 build/
 *.json.bak
 .DS_Store
+*.sqlite3
+output/phase1_test_fingerprints.sqlite3
 .venv/

@@ -31,7 +31,12 @@ def test_generate_and_verify_ten_easy_puzzles() -> None:
         seed=BATCH_SEED,
         target_clues=36,
         min_clues=30,
+        max_clues=45,
         max_puzzle_attempts=150,
+        fingerprint_db=OUTPUT_DIR / "phase1_test_fingerprints.sqlite3",
+        book_id="phase1-batch10",
+        persist_fingerprints=False,
+        check_persistent_store=False,
     )
     batch = generate_batch(config)
 

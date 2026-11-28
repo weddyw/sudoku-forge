@@ -9,6 +9,10 @@ from puzzle_publishing_studio.core.exceptions import (
     GenerationLimitExceeded,
     PuzzleValidationError,
 )
+from puzzle_publishing_studio.sudoku.fingerprints import (
+    canonical_fingerprint,
+    exact_fingerprint,
+)
 from puzzle_publishing_studio.sudoku.grid import (
     BOX,
     DIGITS,
@@ -24,7 +28,11 @@ from puzzle_publishing_studio.sudoku.solvers.backtracking import (
     has_unique_solution,
     solve,
 )
-from puzzle_publishing_studio.sudoku.solvers.logical import is_logically_solvable
+from puzzle_publishing_studio.sudoku.solvers.logical import (
+    LogicalStats,
+    is_logically_solvable,
+    logical_solve_with_stats,
+)
 
 
 @dataclass(frozen=True)
@@ -37,6 +45,9 @@ class PuzzleResult:
     unique_solution: bool
     logical_solvable: bool
     solution_matches: bool
+    logical_stats: LogicalStats = LogicalStats()
+    exact_fingerprint: str = ""
+    canonical_fingerprint: str = ""
 
     @property
     def is_valid(self) -> bool:
@@ -58,7 +69,7 @@ def generate_solution(
     constraints), then complete the grid with randomized backtracking.
     """
     rng = rng or random.Random()
-    for attempt in range(1, max_attempts + 1):
+    for _attempt in range(1, max_attempts + 1):
         grid = empty_grid()
         _fill_diagonal_boxes(grid, rng)
         if _fill_remaining(grid, rng):
@@ -104,6 +115,7 @@ def generate_puzzle(
     *,
     target_clues: int = 36,
     min_clues: int = 30,
+    max_clues: int | None = None,
     max_removal_attempts: int = 200,
     solution: Grid | None = None,
 ) -> PuzzleResult:
@@ -113,18 +125,23 @@ def generate_puzzle(
     logical solvability (naked/hidden singles) are kept removed. The process
     stops once *target_clues* is reached or no further safe removals exist.
 
+    If *max_clues* is set and the finished puzzle still has more clues than
+    allowed, generation fails — the easy-only / uniqueness gates are never
+    relaxed to force a lower clue count.
+
     Raises:
         GenerationLimitExceeded: if a usable puzzle cannot be produced.
         PuzzleValidationError: if the final puzzle fails validation.
         ValueError: on invalid configuration.
     """
-    if not (min_clues <= target_clues <= SIZE * SIZE):
+    if max_clues is None:
+        max_clues = SIZE * SIZE
+    if not (min_clues <= target_clues <= max_clues <= SIZE * SIZE):
         raise ValueError(
-            f"target_clues ({target_clues}) must be between "
-            f"min_clues ({min_clues}) and {SIZE * SIZE}"
+            f"Require 17 <= min_clues ({min_clues}) <= target_clues "
+            f"({target_clues}) <= max_clues ({max_clues}) <= {SIZE * SIZE}"
         )
     if min_clues < 17:
-        # Absolute theoretical minimum for a unique Sudoku is 17.
         raise ValueError("min_clues must be >= 17")
 
     rng = rng or random.Random()
@@ -174,14 +191,24 @@ def generate_puzzle(
         raise GenerationLimitExceeded(
             f"Puzzle clue count {result.clue_count} fell below min_clues={min_clues}"
         )
+    if result.clue_count > max_clues:
+        raise GenerationLimitExceeded(
+            f"Puzzle clue count {result.clue_count} exceeds max_clues={max_clues}; "
+            "refusing to relax uniqueness or easy-only constraints"
+        )
     return result
 
 
 def _validate_puzzle(puzzle: Grid, solution: Grid) -> PuzzleResult:
     unique = has_unique_solution(puzzle)
-    logical = is_logically_solvable(puzzle)
+    logical_result = logical_solve_with_stats(puzzle)
+    logical = logical_result.solved
     solved = solve(puzzle)
     matches = solved is not None and solved == solution
+    if logical and logical_result.grid is not None and logical_result.grid != solution:
+        matches = False
+    exact = exact_fingerprint(puzzle)
+    canonical = canonical_fingerprint(puzzle)
     return PuzzleResult(
         puzzle=copy_grid(puzzle),
         solution=copy_grid(solution),
@@ -189,4 +216,7 @@ def _validate_puzzle(puzzle: Grid, solution: Grid) -> PuzzleResult:
         unique_solution=unique,
         logical_solvable=logical,
         solution_matches=matches,
+        logical_stats=logical_result.stats,
+        exact_fingerprint=exact,
+        canonical_fingerprint=canonical,
     )
