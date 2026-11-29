@@ -107,6 +107,12 @@ def build_parser() -> argparse.ArgumentParser:
     book.add_argument("--copyright-holder", type=str, default=None)
     book.add_argument("--copyright-year", type=int, default=None)
     book.add_argument("--isbn", type=str, default=None)
+    book.add_argument(
+        "--brand",
+        type=str,
+        default=None,
+        help="Publishing brand on the title page (default: Ponderlane Press)",
+    )
     return parser
 
 
@@ -189,6 +195,8 @@ def _cmd_build_book(args: argparse.Namespace) -> int:
         overrides["copyright_year"] = args.copyright_year
     if args.isbn:
         overrides["isbn"] = args.isbn
+    if args.brand:
+        overrides["brand"] = args.brand
 
     try:
         spec = default_book_spec(**overrides)

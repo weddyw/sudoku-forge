@@ -34,10 +34,27 @@ FRONT_MATTER_FILES = (
 )
 
 
-def _format_front_matter_value(value: object) -> str:
-    if value is None or value == "":
-        return "Not provided"
-    return str(value)
+def _copyright_line(spec: BookSpec) -> str:
+    """Build a copyright line only from provided legal fields (no invented data)."""
+    if spec.copyright_year and spec.copyright_holder:
+        return f"Copyright © {spec.copyright_year} {spec.copyright_holder}"
+    if spec.copyright_holder:
+        return f"Copyright © {spec.copyright_holder}"
+    if spec.copyright_year:
+        return f"Copyright © {spec.copyright_year}"
+    return "Copyright notice"
+
+
+def _optional_publication_block(spec: BookSpec) -> str:
+    """Publisher/ISBN lines only when those optional fields are set."""
+    lines: list[str] = []
+    if spec.publisher:
+        lines.append(f"Publisher: {spec.publisher}")
+    if spec.isbn:
+        lines.append(f"ISBN: {spec.isbn}")
+    if not lines:
+        return ""
+    return "\n" + "\n".join(lines)
 
 
 def load_front_matter(spec: BookSpec) -> dict[str, str]:
@@ -45,10 +62,9 @@ def load_front_matter(spec: BookSpec) -> dict[str, str]:
         "title": spec.title,
         "subtitle": spec.subtitle,
         "puzzle_count": str(spec.puzzle_count),
-        "publisher": _format_front_matter_value(spec.publisher),
-        "copyright_holder": _format_front_matter_value(spec.copyright_holder),
-        "copyright_year": _format_front_matter_value(spec.copyright_year),
-        "isbn": _format_front_matter_value(spec.isbn),
+        "brand": spec.brand,
+        "copyright_line": _copyright_line(spec),
+        "optional_publication_block": _optional_publication_block(spec),
     }
     content: dict[str, str] = {}
     for filename, key in FRONT_MATTER_FILES:
@@ -57,11 +73,15 @@ def load_front_matter(spec: BookSpec) -> dict[str, str]:
             raise GenerationError(f"Missing editable front-matter file: {path}")
         raw = path.read_text(encoding="utf-8").strip()
         try:
-            content[key] = raw.format(**mapping)
+            formatted = raw.format(**mapping)
         except KeyError as exc:
             raise GenerationError(
                 f"Unknown placeholder {exc} in front-matter file {path}"
             ) from exc
+        # Collapse trailing blank lines introduced by omitted optional blocks.
+        content[key] = "\n".join(
+            line.rstrip() for line in formatted.strip().splitlines()
+        ).strip()
     return content
 
 
@@ -115,11 +135,29 @@ def _draw_wrapped_text(
     return y
 
 
+def footer_baseline_y(geo: PageGeometry, font_size: float) -> float:
+    """Baseline for page numbers fully inside the bottom margin band.
+
+    Keeps approximate glyph bounds above the page edge and below the
+    content area, and horizontally centered in the content width.
+    """
+    edge_pad = 10.0
+    # Approximate ascent/descent for the folio glyph box.
+    descent = font_size * 0.2
+    ascent = font_size * 0.8
+    band_bottom = edge_pad + descent
+    band_top = geo.content_bottom - 4.0 - (ascent - font_size * 0.35)
+    # Prefer visual centering within the usable bottom-margin band.
+    center = (band_bottom + max(band_bottom, band_top)) / 2.0
+    baseline = center - font_size * 0.35
+    return max(band_bottom, min(baseline, geo.content_bottom - ascent - 2.0))
+
+
 def _draw_page_number(canvas: Canvas, geo: PageGeometry, font_size: float) -> None:
     canvas.setFont(FONT_REGULAR, font_size)
     canvas.drawCentredString(
-        geo.width / 2.0,
-        geo.bottom / 2.0 - font_size / 2.0,
+        geo.content_left + geo.content_width / 2.0,
+        footer_baseline_y(geo, font_size),
         str(geo.page_number),
     )
 
@@ -156,10 +194,11 @@ def _title_page(canvas: Canvas, spec: BookSpec, geo: PageGeometry, body: str) ->
         canvas.drawCentredString(geo.width / 2.0, y, part)
         y -= spec.typography.subtitle_pt * 1.35
 
-    if spec.publisher:
+    # Publishing brand on the title page (provisional pending trademark clearance).
+    if spec.brand:
         y -= 40
         canvas.setFont(FONT_REGULAR, spec.typography.minimum_pt)
-        canvas.drawCentredString(geo.width / 2.0, y, spec.publisher)
+        canvas.drawCentredString(geo.width / 2.0, y, spec.brand)
 
 
 def _text_page(canvas: Canvas, spec: BookSpec, geo: PageGeometry, body: str) -> None:

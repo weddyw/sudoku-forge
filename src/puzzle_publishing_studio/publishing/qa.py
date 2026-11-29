@@ -139,53 +139,93 @@ def _margins_for_page(spec: BookSpec, page_number: int) -> tuple[float, float, f
 
 
 def _check_content_margins(doc: pymupdf.Document, spec: BookSpec) -> tuple[bool, int, list[str]]:
-    """Verify text and drawn strokes stay within configured margins (page numbers excepted)."""
+    """Verify rendered text/stroke bounds respect margins, including page numbers.
+
+    - Body content must stay inside the content box (top/side/bottom margins).
+    - Page numbers (when printed) must stay inside the bottom-margin folio band
+      and within the left/right margins, with glyphs fully on-page.
+    - Vector strokes must stay inside the content box after accounting for
+      half of the configured thick stroke width.
+    """
     issues: list[str] = []
     violations = 0
-    stroke_pad = max(spec.typography.thick_line_pt, 2.2) / 2.0 + 0.5
+    half_stroke = max(spec.typography.thick_line_pt, 2.2) / 2.0
+    edge_pad = 2.0
 
     for i, page in enumerate(doc, start=1):
         left, right, top, bottom = _margins_for_page(spec, i)
         page_w = page.rect.width
         page_h = page.rect.height
-        # Text blocks
-        for block in page.get_text("blocks"):
-            x0, y0, x1, y1 = block[:4]
-            # Allow folio in bottom margin when page numbers are printed
-            if i not in spec.suppress_page_numbers_on:
-                if y1 > page_h - bottom + 2 and y0 > page_h - bottom - 22:
-                    continue
-            if x0 < left - 2 or x1 > page_w - right + 2 or y0 < top - 2:
-                violations += 1
-        # Vector drawings (grid lines / notes lines)
-        drawings = page.get_drawings()
-        for drawing in drawings:
+        content_bottom_y = page_h - bottom  # pymupdf top-origin
+        folio_band_top = content_bottom_y
+        folio_band_bottom = page_h - 4.0  # keep glyphs above physical edge
+
+        # Character-level text bounds (more accurate than block boxes).
+        for block in page.get_text("dict").get("blocks", []):
+            for line in block.get("lines", []):
+                for span in line.get("spans", []):
+                    text = (span.get("text") or "").strip()
+                    if not text:
+                        continue
+                    bbox = span.get("bbox")
+                    if not bbox:
+                        continue
+                    x0, y0, x1, y1 = bbox
+                    size = float(span.get("size") or 0)
+                    if size + 1e-9 < spec.typography.minimum_pt - 0.01:
+                        violations += 1
+                        issues.append(
+                            f"font size {size:.1f}pt below minimum on page {i}"
+                        )
+
+                    is_folio = (
+                        i not in spec.suppress_page_numbers_on
+                        and text == str(i)
+                        and y0 >= folio_band_top - 1
+                    )
+                    if is_folio:
+                        if (
+                            x0 < left - edge_pad
+                            or x1 > page_w - right + edge_pad
+                            or y0 < folio_band_top - edge_pad
+                            or y1 > folio_band_bottom + edge_pad
+                        ):
+                            violations += 1
+                            issues.append(f"page number bounds outside folio band on page {i}")
+                        continue
+
+                    if i in spec.suppress_page_numbers_on and y0 >= folio_band_top - 1:
+                        if text in {str(i), "1", "2"} and abs((x0 + x1) / 2 - page_w / 2) < 50:
+                            violations += 1
+                            issues.append(f"unexpected page number on suppressed page {i}")
+                            continue
+
+                    if (
+                        x0 < left - edge_pad
+                        or x1 > page_w - right + edge_pad
+                        or y0 < top - edge_pad
+                        or y1 > content_bottom_y + edge_pad
+                    ):
+                        violations += 1
+
+        # Vector strokes (grids, notes lines, rules)
+        for drawing in page.get_drawings():
             rect = drawing.get("rect")
             if rect is None:
                 continue
+            width = float(drawing.get("width") or 0)
+            pad = max(half_stroke, width / 2.0) + 0.25
             if (
-                rect.x0 < left - stroke_pad
-                or rect.x1 > page_w - right + stroke_pad
-                or rect.y0 < top - stroke_pad
-                or rect.y1 > page_h - bottom + stroke_pad
+                rect.x0 < left - pad
+                or rect.x1 > page_w - right + pad
+                or rect.y0 < top - pad
+                or rect.y1 > content_bottom_y + pad
             ):
-                # Page-number-free pages should have no content in bottom margin;
-                # grid strokes must never enter side/top margins.
                 violations += 1
 
-        # Suppressed pages must not show a folio digit centered in the bottom band
-        if i in spec.suppress_page_numbers_on:
-            text = page.get_text("text") or ""
-            # A lone page number would typically appear; ensure "1"/"2" aren't the only footer.
-            # Soft check: no text below content bottom except whitespace.
-            for block in page.get_text("blocks"):
-                x0, y0, x1, y1 = block[:4]
-                if y0 >= page_h - bottom - 1:
-                    snippet = (block[4] or "").strip()
-                    if snippet in {str(i), "1", "2"} and abs((x0 + x1) / 2 - page_w / 2) < 40:
-                        violations += 1
-                        issues.append(f"unexpected page number on suppressed page {i}")
-
+    # Deduplicate repetitive issue strings while keeping a count.
+    if violations and not issues:
+        issues.append(f"{violations} rendered bound/stroke margin violations")
     return violations == 0, violations, issues
 
 

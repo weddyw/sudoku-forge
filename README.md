@@ -4,7 +4,8 @@ Modular toolkit for generating professional, print-ready puzzle books for Amazon
 
 **Phase 1:** mathematically verified Sudoku generation engine  
 **Phase 2:** engine hardening + print-ready PDF interiors  
-**Phase 2.1:** professional layout refinement (this release) — reuses the published puzzle inventory; does not regenerate puzzles
+**Phase 2.1:** professional layout refinement — reuses the published puzzle inventory  
+**Phase 2.2:** final publication prep (this release) — Ponderlane Press brand, copyright field omission, notes/footer QA
 
 No GUI, cover generator, word-search engine, external API, or automated publishing yet.
 

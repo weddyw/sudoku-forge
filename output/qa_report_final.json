@@ -1,0 +1,32 @@
+{
+  "pdf_path": "/agent/repos/tmp-5e4c028c71cd60db/output/sudoku_book_100_final.pdf",
+  "passed": true,
+  "expected_pages": 154,
+  "actual_pages": 154,
+  "page_size_ok": true,
+  "fonts_embedded": true,
+  "numbering_ok": true,
+  "solutions_match": true,
+  "no_duplicate_puzzles": true,
+  "odd_quantity_ok": true,
+  "pdf_digits_match": true,
+  "margins_ok": true,
+  "issues": [],
+  "details": {
+    "font_names": [
+      "/AAAAAA+AtkinsonHyperlegible-Bold",
+      "/AAAAAA+AtkinsonHyperlegible-Regular",
+      "/Helvetica"
+    ],
+    "puzzle_count": 100,
+    "front_matter_pages": 4,
+    "puzzle_pages": 100,
+    "solution_pages": 50,
+    "page_width_pt": 612.0,
+    "page_height_pt": 792.0,
+    "minimum_font_pt": 16.0,
+    "puzzle_header_pt": 26.0,
+    "solution_digit_pt": 18.0,
+    "margin_violations": 0
+  }
+}

@@ -44,10 +44,14 @@ class BookSpec:
     subtitle_template: str = (
         "{puzzle_count} Large-Print Puzzles for Beginners with Easy-to-Read Solutions"
     )
+    # Provisional publishing brand (pending trademark clearance).
+    brand: str = "Ponderlane Press"
     publisher: str | None = None
     copyright_holder: str | None = None
     copyright_year: int | None = None
     isbn: str | None = None
+    # Target spacing between handwriting lines on puzzle pages (inches).
+    notes_line_spacing_in: float = 0.3
     trim_width_in: float = 8.5
     trim_height_in: float = 11.0
     puzzle_count: int = 100

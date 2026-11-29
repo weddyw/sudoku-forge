@@ -64,31 +64,35 @@ def puzzle_page_layout(
 
     grid_size = min(spec.grid_size_in * 72.0, geo.content_width)
 
-    # Reserve space for 2–3 notes lines under the grid; keep the grid high.
-    notes_band = 64.0  # fits three 18pt-spaced lines
-    grid_y = geo.content_bottom + notes_band
-    if grid_y + grid_size > grid_top + 0.5:
-        # Fall back to a slightly tighter notes band (still ≥2 lines)
-        notes_band = 48.0
+    line_spacing = spec.notes_line_spacing_in * 72.0  # ~0.3 in
+    gap_grid_to_notes = 0.22 * 72.0  # space between grid bottom and "Notes"
+    label_size = spec.typography.minimum_pt
+    # Prefer 3 handwriting lines; fall back to 2 if vertical budget is tight.
+    for line_count in (3, 2):
+        notes_band = (
+            gap_grid_to_notes
+            + label_size
+            + 6.0
+            + line_count * line_spacing
+            + 8.0
+        )
         grid_y = geo.content_bottom + notes_band
-    if grid_y + grid_size > grid_top + 0.5:
+        if grid_y + grid_size <= grid_top + 0.5:
+            break
+    else:
         raise GenerationError(
             f"Puzzle grid does not fit on page {geo.page_number} with headings and notes"
         )
 
     grid_x = geo.content_left + (geo.content_width - grid_size) / 2.0
 
-    # Place notes lines between the bottom margin and the grid.
-    low = geo.content_bottom + 18.0
-    high = grid_y - 8.0
-    span = high - low
-    if span < 36:
+    notes_label_y = grid_y - gap_grid_to_notes - label_size
+    first_line_y = notes_label_y - 6.0 - line_spacing
+    line_ys = tuple(first_line_y - i * line_spacing for i in range(line_count))
+    if line_ys[-1] < geo.content_bottom + 6:
         raise GenerationError(
-            f"Could not place at least two notes lines on page {geo.page_number}"
+            f"Could not place notes lines inside margins on page {geo.page_number}"
         )
-    line_count = 3 if span >= 54 else 2
-    step = span / (line_count + 1)
-    line_ys = tuple(high - step * (i + 1) for i in range(line_count))
 
     return PuzzlePageLayout(
         header_text=header,
@@ -99,7 +103,7 @@ def puzzle_page_layout(
         grid_y=grid_y,
         grid_size=grid_size,
         notes_line_ys=line_ys,
-        notes_label_y=line_ys[0] + 8,
+        notes_label_y=notes_label_y,
     )
 
 
