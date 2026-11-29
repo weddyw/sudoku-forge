@@ -21,9 +21,10 @@ from puzzle_publishing_studio.sudoku.inventory import load_batch_from_json, slic
 INVENTORY = Path(__file__).resolve().parents[1] / "output" / "sudoku_book_100.json"
 
 
-def test_default_brand_is_ponderlane_press() -> None:
+def test_default_brand_is_optional_and_unset() -> None:
     spec = default_book_spec(puzzle_count=10)
-    assert spec.brand == "Ponderlane Press"
+    assert spec.brand is None
+    assert spec.author == "Ellis Ponderlane"
 
 
 def test_copyright_omits_empty_publisher_and_isbn() -> None:
@@ -97,16 +98,17 @@ def test_final_sample_render_and_qa(tmp_path: Path) -> None:
     title = reader.pages[0].extract_text() or ""
     copyright_page = reader.pages[1].extract_text() or ""
     title_flat = title.replace("\n", " ")
-    assert "Ponderlane Press" in title_flat
     assert "Ellis Ponderlane" in title_flat
+    assert "Ponderlane Press" not in title_flat
     assert "Not provided" not in copyright_page
     assert "Publisher:" not in copyright_page
     assert "ISBN:" not in copyright_page
+    assert "Ponderlane Press" not in copyright_page
     assert "Author: Ellis Ponderlane" in copyright_page.replace("\n", " ")
 
     meta = reader.metadata or {}
     assert meta.get("/Author") == "Ellis Ponderlane"
-    assert meta.get("/Creator") == "Ponderlane Press"
+    assert meta.get("/Creator") == "Ellis Ponderlane"
 
     qa = run_pdf_qa(pdf, spec=spec, batch=batch)
     assert qa.margins_ok, qa.issues

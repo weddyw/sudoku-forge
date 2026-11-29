@@ -65,7 +65,7 @@ def load_front_matter(spec: BookSpec) -> dict[str, str]:
         "title": spec.title,
         "subtitle": spec.subtitle,
         "puzzle_count": str(spec.puzzle_count),
-        "brand": spec.brand,
+        "brand": spec.brand or "",
         "copyright_line": _copyright_line(spec),
         "optional_publication_block": _optional_publication_block(spec),
     }
@@ -235,7 +235,7 @@ def _title_page(canvas: Canvas, spec: BookSpec, geo: PageGeometry, body: str) ->
         canvas.drawCentredString(geo.width / 2.0, y, part)
         y -= spec.typography.subtitle_pt * 1.35
 
-    # Author pen name, then publishing brand (provisional pending trademark clearance).
+    # Author pen name (required public identity). Optional brand for future books.
     if spec.author:
         y -= 36
         canvas.setFont(FONT_REGULAR, spec.typography.subtitle_pt)

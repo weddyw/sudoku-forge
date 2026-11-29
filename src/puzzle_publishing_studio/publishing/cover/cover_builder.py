@@ -196,31 +196,47 @@ def _draw_front(
     canvas.drawCentredString(bx + bw / 2.0, by + pad_y, badge)
     y = by - 18
 
-    # Author pen name + publisher wordmark, fully inside trim (≥0.25" inset)
-    brand = spec.brand.upper()
-    brand_size = _fit_font_size(brand, FONT_BOLD, content_width, preferred=14, minimum=12)
+    # Centered author pen name at the bottom, fully inside trim (≥0.25" inset).
+    # Optional brand imprint may appear beneath the author for future books.
     author = (spec.author or "").strip()
+    brand = (spec.brand or "").strip()
     author_size = 0.0
+    brand_size = 0.0
     if author:
         author_size = _fit_font_size(
-            author, FONT_REGULAR, content_width, preferred=16, minimum=14
+            author, FONT_REGULAR, content_width, preferred=18, minimum=14
         )
-    brand_descent = brand_size * 0.25
-    brand_baseline = y0 + safe + brand_descent + 2.0
-    if author:
-        author_baseline = brand_baseline + brand_size * 1.35
+    if brand:
+        brand_size = _fit_font_size(
+            brand.upper(), FONT_BOLD, content_width, preferred=12, minimum=10
+        )
+
+    bottom_descent = (brand_size or author_size or 14.0) * 0.25
+    lowest_baseline = y0 + safe + bottom_descent + 2.0
+    if brand and author:
+        brand_baseline = lowest_baseline
+        author_baseline = brand_baseline + brand_size * 1.45
         stack_top = author_baseline + author_size
-    else:
+    elif author:
+        author_baseline = lowest_baseline
+        brand_baseline = author_baseline
+        stack_top = author_baseline + author_size
+    elif brand:
+        brand_baseline = lowest_baseline
         author_baseline = brand_baseline
         stack_top = brand_baseline + brand_size
-    brand_reserve = stack_top - y0 + 12.0
+    else:
+        author_baseline = lowest_baseline
+        brand_baseline = lowest_baseline
+        stack_top = lowest_baseline + 14.0
+    name_reserve = stack_top - y0 + 14.0
 
-    available = y - (y0 + brand_reserve) - 8
+    available = y - (y0 + name_reserve) - 8
     if available < 200:
         raise GenerationError("Front cover lacks space for the featured Sudoku grid")
     grid_size = min(content_width, available)
     grid_x = x0 + (w - grid_size) / 2.0
-    grid_y = y0 + brand_reserve
+    grid_y = y0 + name_reserve
     pad = 14.0
     canvas.setFillColor(_rgb(colors.cream))
     canvas.roundRect(
@@ -248,8 +264,9 @@ def _draw_front(
     if author:
         canvas.setFont(FONT_REGULAR, author_size)
         canvas.drawCentredString(x0 + w / 2.0, author_baseline, author)
-    canvas.setFont(FONT_BOLD, brand_size)
-    canvas.drawCentredString(x0 + w / 2.0, brand_baseline, brand)
+    if brand:
+        canvas.setFont(FONT_BOLD, brand_size)
+        canvas.drawCentredString(x0 + w / 2.0, brand_baseline, brand.upper())
 
 
 def _draw_back(
@@ -281,10 +298,9 @@ def _draw_back(
     content_width = w - 2 * inset
     _bx0, _by0, _bx1, by1 = barcode_zone_pts(dims)
 
-    # Vertical budget from top safe area down to above barcode + brand
+    # Vertical budget from top safe area down to above the barcode zone
     top = y0 + h - inset
-    brand_block = 28.0
-    content_bottom_limit = by1 + brand_block + 12.0
+    content_bottom_limit = by1 + 16.0
 
     # Measure section heights at preferred sizes, then distribute leftover gap
     head_size = _fit_font_size(
@@ -355,9 +371,11 @@ def _draw_back(
         canvas.drawString(content_left, y - close_size, line)
         y -= close_size * 1.35
 
-    # Brand wordmark above barcode zone (never inside it)
-    canvas.setFont(FONT_BOLD, 14)
-    canvas.drawString(content_left, by1 + 16, spec.brand.upper())
+    # Optional imprint above barcode zone (never inside it)
+    brand = (spec.brand or "").strip()
+    if brand:
+        canvas.setFont(FONT_BOLD, 14)
+        canvas.drawString(content_left, by1 + 16, brand.upper())
 
 
 def _draw_spine(
@@ -388,11 +406,14 @@ def _draw_spine(
         raise GenerationError("Spine too narrow for text after fold clearance")
 
     # Standard English / US trade: top → bottom when front faces right (−90°).
+    # Title is always present; optional spine brand for future imprints.
     title = spec.copy.spine_title
-    brand = spec.copy.spine_brand
-    title_size = _fit_font_size(title, FONT_BOLD, h * 0.55, preferred=11, minimum=7)
-    brand_size = _fit_font_size(brand, FONT_BOLD, h * 0.3, preferred=9, minimum=7)
-    if title_size > usable + 1e-9 or brand_size > usable + 1e-9:
+    brand = (spec.copy.spine_brand or (spec.brand or "").upper()).strip()
+    title_size = _fit_font_size(title, FONT_BOLD, h * 0.7, preferred=12, minimum=7)
+    brand_size = 0.0
+    if brand:
+        brand_size = _fit_font_size(brand, FONT_BOLD, h * 0.3, preferred=9, minimum=7)
+    if title_size > usable + 1e-9 or (brand and brand_size > usable + 1e-9):
         raise GenerationError("Spine typography exceeds fold clearance")
 
     canvas.saveState()
@@ -402,9 +423,12 @@ def _draw_spine(
     canvas.rotate(-90)
     canvas.setFillColor(_rgb(colors.white))
     canvas.setFont(FONT_BOLD, title_size)
-    canvas.drawCentredString(h * 0.12, -title_size * 0.35, title)
-    canvas.setFont(FONT_BOLD, brand_size)
-    canvas.drawCentredString(-h * 0.28, -brand_size * 0.35, brand)
+    # Center the short title along the spine when no brand is present.
+    title_x = 0.0 if not brand else h * 0.12
+    canvas.drawCentredString(title_x, -title_size * 0.35, title)
+    if brand:
+        canvas.setFont(FONT_BOLD, brand_size)
+        canvas.drawCentredString(-h * 0.28, -brand_size * 0.35, brand)
     canvas.restoreState()
 
 

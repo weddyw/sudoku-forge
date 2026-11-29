@@ -123,7 +123,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--brand",
         type=str,
         default=None,
-        help="Publishing brand on the title page (default: Ponderlane Press)",
+        help="Optional publishing brand/imprint on the title page (omitted when unset)",
     )
 
     cover = sub.add_parser(

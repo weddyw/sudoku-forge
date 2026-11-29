@@ -62,8 +62,8 @@ class BookSpec:
     subtitle_template: str = (
         "{puzzle_count} Large-Print Puzzles for Beginners with Easy-to-Read Solutions"
     )
-    # Provisional publishing brand (pending trademark clearance).
-    brand: str = "Ponderlane Press"
+    # Optional publishing imprint for future books (unset for this product).
+    brand: str | None = None
     publisher: str | None = None
     # Public author pen name (configurable). Copyright holder remains separate
     # and optional — never invent a legal name when unset.

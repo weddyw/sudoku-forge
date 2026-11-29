@@ -21,11 +21,20 @@ INVENTORY = Path(__file__).resolve().parents[1] / "output" / "sudoku_book_100.js
 
 def test_metadata_helper_rejects_forbidden_identity() -> None:
     issues = metadata_looks_public(
-        {"/Author": "William Eddy", "/Creator": "Ponderlane Press"},
+        {"/Author": "William Eddy", "/Creator": "Ellis Ponderlane"},
         expected_author="Ellis Ponderlane",
-        brand="Ponderlane Press",
+        brand=None,
     )
     assert any("forbidden" in i or "expected pen name" in i for i in issues)
+
+
+def test_metadata_helper_flags_removed_brand_creator() -> None:
+    issues = metadata_looks_public(
+        {"/Author": "Ellis Ponderlane", "/Creator": "Ponderlane Press"},
+        expected_author="Ellis Ponderlane",
+        brand=None,
+    )
+    assert any("removed brand" in i for i in issues)
 
 
 def test_forbidden_fragments_include_known_legal_leakage() -> None:
@@ -40,18 +49,21 @@ def test_interior_and_cover_metadata_use_pen_name(tmp_path: Path) -> None:
     render_book_pdf(batch.puzzles, interior, spec=spec)
     info = PdfReader(str(interior)).metadata or {}
     assert info.get("/Author") == "Ellis Ponderlane"
-    assert info.get("/Creator") == "Ponderlane Press"
+    assert info.get("/Creator") == "Ellis Ponderlane"
     assert info.get("/Title") == spec.title
     assert not metadata_looks_public(
         {k: str(v) if v is not None else None for k, v in info.items()},
         expected_author="Ellis Ponderlane",
-        brand="Ponderlane Press",
+        brand=None,
     )
 
-    cover_spec = CoverSpec(inventory_path=INVENTORY, author="Ellis Ponderlane")
+    cover_spec = CoverSpec(inventory_path=INVENTORY, author="Ellis Ponderlane", brand=None)
     cover, _dims, _puzzle = build_cover_pdf(
         tmp_path / "cover.pdf", spec=cover_spec, page_count=154
     )
     cover_info = PdfReader(str(cover)).metadata or {}
     assert cover_info.get("/Author") == "Ellis Ponderlane"
-    assert cover_info.get("/Creator") == "Ponderlane Press"
+    assert cover_info.get("/Creator") == "Ellis Ponderlane"
+    cover_text = (PdfReader(str(cover)).pages[0].extract_text() or "")
+    assert "Ponderlane Press" not in cover_text
+    assert "Ellis Ponderlane" in cover_text

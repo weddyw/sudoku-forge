@@ -16,7 +16,8 @@
     "expected_spine_154": 0.346808,
     "expected_full_width_154": 17.596808,
     "expected_full_height": 11.25,
-    "brand": "Ponderlane Press",
+    "brand": null,
+    "author": "Ellis Ponderlane",
     "selling_price": "$11.99",
     "isbn_note": "Free KDP ISBN",
     "finish": "matte",
@@ -41,7 +42,7 @@
         1620
       ]
     },
-    "front_brand_inside_trim": true,
+    "front_author_inside_trim": true,
     "thumbnail_ok": true
   }
 }

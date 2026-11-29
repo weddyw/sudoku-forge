@@ -98,41 +98,49 @@ def _spine_text_clearance(page: pymupdf.Page, dims: CoverDimensions) -> tuple[bo
     return True, ""
 
 
-def _front_brand_inside_trim(page: pymupdf.Page, dims: CoverDimensions) -> tuple[bool, str]:
-    """Publisher wordmark glyph box must stay inside the front trim (≥0.25\" inset)."""
+def _front_author_inside_trim(
+    page: pymupdf.Page,
+    dims: CoverDimensions,
+    *,
+    author: str | None,
+) -> tuple[bool, str]:
+    """Author pen-name glyph box must stay inside the front trim (≥0.25\" inset)."""
+    if not (author or "").strip():
+        return True, ""
+    needle = author.strip().upper()
     safe = 0.25 * 72.0
     page_h = page.rect.height
     front_x0 = dims.front_left_pt
     front_x1 = dims.front_left_pt + dims.trim_width_pt
-    # PyMuPDF top-origin: larger y is lower on the page.
-    # Max allowed glyph bottom = page_h - (trim_bottom_rl + safe)
     max_glyph_bottom = page_h - (dims.panel_bottom_pt + safe)
     min_glyph_top = page_h - (dims.panel_bottom_pt + dims.trim_height_pt - safe)
     for block in page.get_text("dict").get("blocks", []):
         for line in block.get("lines", []):
             for span in line.get("spans", []):
                 text = (span.get("text") or "").strip().upper()
-                if "PONDERLANE" not in text:
+                if needle not in text and not any(
+                    part and part in text for part in needle.split()
+                ):
                     continue
                 x0, y0, x1, y1 = span["bbox"]
                 cx = (x0 + x1) / 2.0
                 if not (front_x0 - 1 <= cx <= front_x1 + 1):
                     continue
-                # Prefer the lower front-panel wordmark (ignore spine text)
+                # Prefer the lower front-panel author line
                 if y1 < page_h * 0.55:
                     continue
                 if y1 > max_glyph_bottom + 0.75:
                     return (
                         False,
-                        f"front brand glyph extends below trim safe inset "
+                        f"front author glyph extends below trim safe inset "
                         f"({text!r} y1={y1:.1f} > {max_glyph_bottom:.1f})",
                     )
                 if y0 < min_glyph_top - 0.75:
-                    return False, f"front brand glyph outside top trim safe inset ({text!r})"
+                    return False, f"front author glyph outside top trim safe inset ({text!r})"
                 if x0 < front_x0 + safe - 1 or x1 > front_x1 - safe + 1:
-                    return False, f"front brand glyph outside side trim safe inset ({text!r})"
+                    return False, f"front author glyph outside side trim safe inset ({text!r})"
                 return True, ""
-    return False, "front brand wordmark not found inside trim"
+    return False, f"front author {author!r} not found inside trim"
 
 
 def _right_bleed_coverage(page: pymupdf.Page, dims: CoverDimensions) -> tuple[bool, dict[str, Any]]:
@@ -255,7 +263,7 @@ def run_cover_qa(
 
     bleed_ok = False
     bleed_details: dict[str, Any] = {}
-    brand_ok = False
+    author_ok = False
     thumb_ok = False
 
     doc = pymupdf.open(str(path))
@@ -266,16 +274,19 @@ def run_cover_qa(
             "SUDOKU",
             "LARGE PRINT",
             "RELAX. SOLVE. ENJOY.",
-            "PONDERLANE PRESS",
             "BIG & EASY SUDOKU",
             "BIG & EASY",
             "FOR SENIORS",
         ]
         if spec.author:
             required.append(spec.author.upper())
+        if spec.brand:
+            required.append(spec.brand.upper())
         for needle in required:
             if needle not in text_norm:
                 issues.append(f"missing cover text: {needle}")
+        if "PONDERLANE PRESS" in text_norm and not (spec.brand or "").upper() == "PONDERLANE PRESS":
+            issues.append("cover still contains removed brand 'PONDERLANE PRESS'")
 
         zone = barcode_zone_pts(dims)
         if not _barcode_zone_empty(page, zone):
@@ -285,9 +296,11 @@ def run_cover_qa(
         if not ok:
             issues.append(msg)
 
-        brand_ok, brand_msg = _front_brand_inside_trim(page, dims)
-        if not brand_ok:
-            issues.append(brand_msg)
+        author_ok, author_msg = _front_author_inside_trim(
+            page, dims, author=spec.author
+        )
+        if not author_ok:
+            issues.append(author_msg)
 
         bleed_ok, bleed_details = _right_bleed_coverage(page, dims)
         if not bleed_ok:
@@ -305,6 +318,7 @@ def run_cover_qa(
     details = {
         **dims.as_dict(),
         "brand": spec.brand,
+        "author": spec.author,
         "selling_price": spec.selling_price,
         "isbn_note": spec.isbn_note,
         "finish": spec.finish,
@@ -314,12 +328,12 @@ def run_cover_qa(
         "size_ok": size_ok,
         "right_bleed_ok": bleed_ok,
         "right_bleed_details": bleed_details,
-        "front_brand_inside_trim": brand_ok,
+        "front_author_inside_trim": author_ok,
         "thumbnail_ok": thumb_ok,
     }
     return CoverQAReport(
         pdf_path=str(path.resolve()),
-        passed=len(issues) == 0 and size_ok and bleed_ok and brand_ok and thumb_ok,
+        passed=len(issues) == 0 and size_ok and bleed_ok and author_ok and thumb_ok,
         issues=issues,
         details=details,
     )

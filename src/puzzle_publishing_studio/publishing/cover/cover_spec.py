@@ -50,7 +50,8 @@ class CoverCopy:
     )
     back_closing: str = "Take your time. Solve a little every day."
     spine_title: str = "BIG & EASY SUDOKU"
-    spine_brand: str = "PONDERLANE PRESS"
+    # Optional imprint on the spine; empty by default (title only).
+    spine_brand: str = ""
 
 
 @dataclass
@@ -59,7 +60,8 @@ class CoverSpec:
     subtitle: str = (
         "100 Large-Print Puzzles for Beginners with Easy-to-Read Solutions"
     )
-    brand: str = "Ponderlane Press"
+    # Optional publishing imprint for future books.
+    brand: str | None = None
     # Public author pen name (configurable for future books).
     author: str | None = DEFAULT_AUTHOR_PEN_NAME
     trim_width_in: float = 8.5
@@ -82,7 +84,7 @@ class CoverSpec:
     cover_puzzle_id: int = 1
 
     def validate(self) -> None:
-        if not self.brand.strip():
-            raise ValueError("brand is required")
         if self.cover_puzzle_id < 1:
             raise ValueError("cover_puzzle_id must be >= 1")
+        if self.brand is not None and not str(self.brand).strip():
+            raise ValueError("brand, when set, must be non-empty")

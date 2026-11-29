@@ -5,7 +5,8 @@ Modular toolkit for generating professional, print-ready puzzle books for Amazon
 **Phase 1:** mathematically verified Sudoku generation engine  
 **Phase 2:** engine hardening + print-ready PDF interiors  
 **Phase 2.1:** professional layout refinement — reuses the published puzzle inventory  
-**Phase 2.2:** final publication prep — Ponderlane Press brand, copyright field omission, notes/footer QA  
+**Phase 2.2:** final publication prep — copyright field omission, notes/footer QA  
+
 **Phase 3:** automated paperback cover generation  
 **Phase 3.1:** final print preflight and cover refinement (this release)
 
@@ -35,14 +36,14 @@ No GUI, word-search engine, external API, or automated publishing. Interior page
 - ReportLab vector full-wrap paperback cover PDF
 - Dimensions calculated from the actual interior page count (locked 154 for the final book)
 - White-paper spine: `pages × 0.002252` in; exterior bleed 0.125 in (edge-pixel bleed regression tests)
-- Configurable title, subtitle, brand, colors, copy, trim, and cover puzzle
+- Configurable title, subtitle, optional brand, colors, copy, trim, and cover puzzle
 - Calm Clarity front (deep teal `#0F4C5C`, cream `#FFF6E8`), cream back, teal spine
 - Mathematically verified 9×9 grid from the published inventory
 - Empty reserved KDP barcode zone (no fake barcode/ISBN)
 - Explicit KDP footer band for interior page numbers (≥0.25 in from trim)
 - Cover QA with size, text, spine-clearance, barcode-zone, bleed, and thumbnail checks
 - Configurable author pen name (default **Ellis Ponderlane**); optional `copyright_holder` never invented when unset
-- Public PDF metadata Author/Creator use the pen name and brand — not a legal name
+- Public PDF metadata Author/Creator use the pen name (optional brand as Creator when set) — never a legal name
 - `output/book_manifest.json` for final artifact hashes
 
 ### Canonical fingerprint limitation
@@ -94,7 +95,7 @@ python -m puzzle_publishing_studio build-book -n 100 \
   --pdf output/sudoku_book_100_final.pdf \
   --qa-report output/qa_report_final.json \
   --preview-dir output/previews \
-  --brand "Ponderlane Press"
+  --author "Ellis Ponderlane"
 ```
 
 ### Build a full-wrap paperback cover
@@ -115,8 +116,8 @@ Legacy flat flags still work for generation: `python -m puzzle_publishing_studio
 
 | Setting | Value |
 |--------|--------|
-| Brand | Ponderlane Press (provisional, configurable) |
 | Author | Ellis Ponderlane (pen name, configurable) |
+| Brand | Optional / unset for this book |
 | Title | Big & Easy Sudoku for Seniors |
 | Subtitle | 100 Large-Print Puzzles for Beginners with Easy-to-Read Solutions |
 | Trim | 8.5 × 11 in |

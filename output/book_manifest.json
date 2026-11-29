@@ -1,6 +1,6 @@
 {
   "product": {
-    "brand": "Ponderlane Press",
+    "brand": null,
     "title": "Big & Easy Sudoku for Seniors",
     "subtitle": "100 Large-Print Puzzles for Beginners with Easy-to-Read Solutions",
     "author": "Ellis Ponderlane",
@@ -50,14 +50,14 @@
     "interior_pdf": {
       "path": "output/sudoku_book_100_final.pdf",
       "exists": true,
-      "bytes": 270411,
-      "sha256": "12276a7cb4b673c76043e21bb12d149a5ef19cd097fed14e1a023a3d38a7cf6f"
+      "bytes": 270381,
+      "sha256": "b3baff689e2f330799b3c023963958439add3deca4291f9e76b36f5af62488d4"
     },
     "cover_pdf": {
       "path": "output/sudoku_book_cover_final.pdf",
       "exists": true,
-      "bytes": 29490,
-      "sha256": "429d6d677c1c3827032e23c4ade969ea9379eec18b8082597c86394d06506249"
+      "bytes": 29453,
+      "sha256": "690d54c0b84eecd6f5faa78a1d57eb25a198d04f89282af2994779526e878886"
     },
     "inventory_json": {
       "path": "output/sudoku_book_100.json",
@@ -74,25 +74,25 @@
     "cover_qa": {
       "path": "output/cover_qa_report_final.json",
       "exists": true,
-      "bytes": 1516,
-      "sha256": "b37879bdc3d8acbdde0bff72888b793fdd4157316bf8425dd8c3c0951000a9b4"
+      "bytes": 1537,
+      "sha256": "5ca61ba8d28fb98d7d757af4424bd4bd01889cd7002c4aae0acf916a4fb7c505"
     },
     "front_preview": {
       "path": "output/sudoku_front_cover_final.png",
       "exists": true,
-      "bytes": 29003,
-      "sha256": "f9ecefcff2759b55feaaa5d2e7da65786ed0b5db79ed003bee3b70ebf2299ce0"
+      "bytes": 28326,
+      "sha256": "cc51248703bda7aac2ac0d66fda80b573405bf4373fbe95aae8d4eb3cfbcebdd"
     },
     "wrap_preview": {
       "path": "output/sudoku_cover_full_wrap_final.png",
       "exists": true,
-      "bytes": 37218,
-      "sha256": "9c33e970b83472e213fb23cc86c6564e7b0e6136da0465fb9ae7ea104d292660"
+      "bytes": 35821,
+      "sha256": "68ad0bc6289796600e6224e775c8b9bafbdf780506abdef414e3290c9e0e905e"
     }
   },
-  "generated_at_utc": "2026-11-29T05:05:35.826416+00:00",
+  "generated_at_utc": "2026-11-29T05:44:24.731239+00:00",
   "extra": {
-    "phase": "3.1-author",
+    "phase": "brand-removal",
     "pen_name": "Ellis Ponderlane"
   }
 }

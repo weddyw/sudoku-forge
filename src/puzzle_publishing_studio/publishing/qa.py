@@ -358,8 +358,11 @@ def run_pdf_qa(
         pass
     if str(spec.puzzle_count) not in title_text:
         issues.append("title/subtitle does not reflect puzzle quantity")
-    if spec.author and spec.author not in title_text.replace("\n", " "):
+    title_flat = title_text.replace("\n", " ")
+    if spec.author and spec.author not in title_flat:
         issues.append(f"title page missing author pen name {spec.author!r}")
+    if not spec.brand and "Ponderlane Press" in title_flat:
+        issues.append("title page still contains removed brand 'Ponderlane Press'")
 
     meta = {k: (str(v) if v is not None else None) for k, v in (reader.metadata or {}).items()}
     issues.extend(
