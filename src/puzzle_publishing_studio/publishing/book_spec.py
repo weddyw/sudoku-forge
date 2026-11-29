@@ -14,6 +14,8 @@ DEFAULT_INVENTORY_PATH = REPO_ROOT / "output" / "sudoku_book_100.json"
 # Locked interior page count for the 100-puzzle final product.
 LOCKED_INTERIOR_PAGE_COUNT = 154
 LOCKED_PUZZLE_COUNT = 100
+# Public-facing author pen name (configurable per book; not a legal name).
+DEFAULT_AUTHOR_PEN_NAME = "Ellis Ponderlane"
 
 
 @dataclass
@@ -63,8 +65,9 @@ class BookSpec:
     # Provisional publishing brand (pending trademark clearance).
     brand: str = "Ponderlane Press"
     publisher: str | None = None
-    # Legal fields — optional; never invent values when unset.
-    author: str | None = None
+    # Public author pen name (configurable). Copyright holder remains separate
+    # and optional — never invent a legal name when unset.
+    author: str | None = DEFAULT_AUTHOR_PEN_NAME
     copyright_holder: str | None = None
     copyright_year: int | None = None
     isbn: str | None = None

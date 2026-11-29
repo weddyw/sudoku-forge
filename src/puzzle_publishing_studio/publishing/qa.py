@@ -13,6 +13,7 @@ from pypdf import PdfReader
 from puzzle_publishing_studio.publishing.book_spec import BookSpec
 from puzzle_publishing_studio.publishing.layout.geometry import page_geometry
 from puzzle_publishing_studio.publishing.layout.metrics import puzzle_page_layout
+from puzzle_publishing_studio.publishing.pdf_metadata import metadata_looks_public
 from puzzle_publishing_studio.sudoku.batch import BatchResult
 from puzzle_publishing_studio.sudoku.grid import SIZE, Grid, empty_grid
 from puzzle_publishing_studio.sudoku.solvers.backtracking import solve
@@ -357,6 +358,13 @@ def run_pdf_qa(
         pass
     if str(spec.puzzle_count) not in title_text:
         issues.append("title/subtitle does not reflect puzzle quantity")
+    if spec.author and spec.author not in title_text.replace("\n", " "):
+        issues.append(f"title page missing author pen name {spec.author!r}")
+
+    meta = {k: (str(v) if v is not None else None) for k, v in (reader.metadata or {}).items()}
+    issues.extend(
+        metadata_looks_public(meta, expected_author=spec.author, brand=spec.brand)
+    )
 
     details: dict[str, Any] = {
         "font_names": font_names,

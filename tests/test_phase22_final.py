@@ -28,13 +28,17 @@ def test_default_brand_is_ponderlane_press() -> None:
 
 def test_copyright_omits_empty_publisher_and_isbn() -> None:
     spec = default_book_spec(puzzle_count=10, copyright_holder="Ada Example", copyright_year=2026)
-    assert _optional_publication_block(spec) == ""
+    block = _optional_publication_block(spec)
+    assert "Author: Ellis Ponderlane" in block
+    assert "Publisher:" not in block
+    assert "ISBN:" not in block
     text = load_front_matter(spec)["copyright"]
     assert "Not provided" not in text
     assert "Publisher:" not in text
     assert "ISBN:" not in text
     assert "Ada Example" in text
     assert "2026" in text
+    assert "Author: Ellis Ponderlane" in text
 
 
 def test_copyright_includes_optional_fields_when_set() -> None:
@@ -92,10 +96,17 @@ def test_final_sample_render_and_qa(tmp_path: Path) -> None:
     reader = PdfReader(str(pdf))
     title = reader.pages[0].extract_text() or ""
     copyright_page = reader.pages[1].extract_text() or ""
-    assert "Ponderlane Press" in title.replace("\n", " ")
+    title_flat = title.replace("\n", " ")
+    assert "Ponderlane Press" in title_flat
+    assert "Ellis Ponderlane" in title_flat
     assert "Not provided" not in copyright_page
     assert "Publisher:" not in copyright_page
     assert "ISBN:" not in copyright_page
+    assert "Author: Ellis Ponderlane" in copyright_page.replace("\n", " ")
+
+    meta = reader.metadata or {}
+    assert meta.get("/Author") == "Ellis Ponderlane"
+    assert meta.get("/Creator") == "Ponderlane Press"
 
     qa = run_pdf_qa(pdf, spec=spec, batch=batch)
     assert qa.margins_ok, qa.issues

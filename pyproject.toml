@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "puzzle-publishing-studio"
-version = "0.3.1"
+version = "0.3.2"
 description = "Modular puzzle book generation toolkit — Sudoku engine, PDF interiors, and KDP covers"
 readme = "README.md"
 requires-python = ">=3.11"

@@ -41,7 +41,8 @@ No GUI, word-search engine, external API, or automated publishing. Interior page
 - Empty reserved KDP barcode zone (no fake barcode/ISBN)
 - Explicit KDP footer band for interior page numbers (≥0.25 in from trim)
 - Cover QA with size, text, spine-clearance, barcode-zone, bleed, and thumbnail checks
-- Optional `author` / `copyright_holder` (never invented when unset)
+- Configurable author pen name (default **Ellis Ponderlane**); optional `copyright_holder` never invented when unset
+- Public PDF metadata Author/Creator use the pen name and brand — not a legal name
 - `output/book_manifest.json` for final artifact hashes
 
 ### Canonical fingerprint limitation
@@ -115,6 +116,7 @@ Legacy flat flags still work for generation: `python -m puzzle_publishing_studio
 | Setting | Value |
 |--------|--------|
 | Brand | Ponderlane Press (provisional, configurable) |
+| Author | Ellis Ponderlane (pen name, configurable) |
 | Title | Big & Easy Sudoku for Seniors |
 | Subtitle | 100 Large-Print Puzzles for Beginners with Easy-to-Read Solutions |
 | Trim | 8.5 × 11 in |

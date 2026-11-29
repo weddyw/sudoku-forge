@@ -116,7 +116,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--author",
         type=str,
         default=None,
-        help="Optional author name (omitted from copyright page when unset)",
+        help="Author pen name for title page and PDF metadata (default: Ellis Ponderlane)",
     )
     book.add_argument("--isbn", type=str, default=None)
     book.add_argument(
@@ -155,6 +155,12 @@ def build_parser() -> argparse.ArgumentParser:
     cover.add_argument("--title", type=str, default=None)
     cover.add_argument("--subtitle", type=str, default=None)
     cover.add_argument("--brand", type=str, default=None)
+    cover.add_argument(
+        "--author",
+        type=str,
+        default=None,
+        help="Author pen name on the cover and in PDF metadata (default: Ellis Ponderlane)",
+    )
     cover.add_argument("--cover-puzzle-id", type=int, default=1)
     cover.add_argument(
         "--page-count",
@@ -307,6 +313,8 @@ def _cmd_build_cover(args: argparse.Namespace) -> int:
     if args.brand:
         spec.brand = args.brand
         spec.copy.spine_brand = args.brand.upper()
+    if args.author:
+        spec.author = args.author
 
     try:
         pdf_path, dims, puzzle = build_cover_pdf(

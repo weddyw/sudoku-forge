@@ -20,6 +20,7 @@ from puzzle_publishing_studio.publishing.layout.metrics import (
     puzzle_page_layout,
     solution_page_layout,
 )
+from puzzle_publishing_studio.publishing.pdf_metadata import apply_pdf_metadata
 from puzzle_publishing_studio.publishing.teaching_examples import verified_teaching_examples
 from puzzle_publishing_studio.sudoku.batch import BatchConfig, BatchResult, generate_batch
 from puzzle_publishing_studio.sudoku.generator import PuzzleResult
@@ -234,9 +235,13 @@ def _title_page(canvas: Canvas, spec: BookSpec, geo: PageGeometry, body: str) ->
         canvas.drawCentredString(geo.width / 2.0, y, part)
         y -= spec.typography.subtitle_pt * 1.35
 
-    # Publishing brand on the title page (provisional pending trademark clearance).
+    # Author pen name, then publishing brand (provisional pending trademark clearance).
+    if spec.author:
+        y -= 36
+        canvas.setFont(FONT_REGULAR, spec.typography.subtitle_pt)
+        canvas.drawCentredString(geo.width / 2.0, y, spec.author)
     if spec.brand:
-        y -= 40
+        y -= 28 if spec.author else 40
         canvas.setFont(FONT_REGULAR, spec.typography.minimum_pt)
         canvas.drawCentredString(geo.width / 2.0, y, spec.brand)
 
@@ -401,6 +406,13 @@ def render_book_pdf(
     canvas = Canvas(
         str(destination),
         pagesize=(spec.page_width_pt, spec.page_height_pt),
+    )
+    apply_pdf_metadata(
+        canvas,
+        title=spec.title,
+        author=spec.author,
+        subject=spec.subtitle,
+        brand=spec.brand,
     )
     page = 1
 

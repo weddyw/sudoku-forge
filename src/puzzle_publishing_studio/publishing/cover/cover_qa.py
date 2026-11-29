@@ -16,6 +16,7 @@ from puzzle_publishing_studio.publishing.cover.dimensions import (
     CoverDimensions,
     barcode_zone_pts,
 )
+from puzzle_publishing_studio.publishing.pdf_metadata import metadata_looks_public
 from puzzle_publishing_studio.sudoku.generator import PuzzleResult
 from puzzle_publishing_studio.sudoku.solvers.backtracking import has_unique_solution
 from puzzle_publishing_studio.sudoku.solvers.logical import is_logically_solvable
@@ -234,6 +235,11 @@ def run_cover_qa(
             f"expected {dims.full_width_pt:.3f}×{dims.full_height_pt:.3f} pt"
         )
 
+    meta = {k: (str(v) if v is not None else None) for k, v in (reader.metadata or {}).items()}
+    issues.extend(
+        metadata_looks_public(meta, expected_author=spec.author, brand=spec.brand)
+    )
+
     if dims.page_count == 154 and dims.trim_width_in == 8.5 and dims.trim_height_in == 11.0:
         if abs(dims.spine_width_in - 0.346808) > 1e-9:
             issues.append(f"spine width {dims.spine_width_in} != 0.346808")
@@ -265,6 +271,8 @@ def run_cover_qa(
             "BIG & EASY",
             "FOR SENIORS",
         ]
+        if spec.author:
+            required.append(spec.author.upper())
         for needle in required:
             if needle not in text_norm:
                 issues.append(f"missing cover text: {needle}")

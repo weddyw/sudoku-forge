@@ -3,7 +3,7 @@
     "brand": "Ponderlane Press",
     "title": "Big & Easy Sudoku for Seniors",
     "subtitle": "100 Large-Print Puzzles for Beginners with Easy-to-Read Solutions",
-    "author": null,
+    "author": "Ellis Ponderlane",
     "copyright_holder": null,
     "copyright_year": null,
     "trim_in": [
@@ -50,14 +50,14 @@
     "interior_pdf": {
       "path": "output/sudoku_book_100_final.pdf",
       "exists": true,
-      "bytes": 270265,
-      "sha256": "a16ce7598c5847d74300af0090753cd4ea894bffbf91d0c5f4bb1afdba85e90a"
+      "bytes": 270411,
+      "sha256": "12276a7cb4b673c76043e21bb12d149a5ef19cd097fed14e1a023a3d38a7cf6f"
     },
     "cover_pdf": {
       "path": "output/sudoku_book_cover_final.pdf",
       "exists": true,
-      "bytes": 29385,
-      "sha256": "9ee15476b170202800d9c78d51c9a8adcc28f529ffd25ca73c32744ff9d59ee1"
+      "bytes": 29490,
+      "sha256": "429d6d677c1c3827032e23c4ade969ea9379eec18b8082597c86394d06506249"
     },
     "inventory_json": {
       "path": "output/sudoku_book_100.json",
@@ -80,19 +80,19 @@
     "front_preview": {
       "path": "output/sudoku_front_cover_final.png",
       "exists": true,
-      "bytes": 28780,
-      "sha256": "9a07a55c36ef2895388f06ceb8f4f6dae9e63a8a60321a230b066704a7df2c7e"
+      "bytes": 29003,
+      "sha256": "f9ecefcff2759b55feaaa5d2e7da65786ed0b5db79ed003bee3b70ebf2299ce0"
     },
     "wrap_preview": {
       "path": "output/sudoku_cover_full_wrap_final.png",
       "exists": true,
-      "bytes": 37138,
-      "sha256": "dcde7145cd734f48fadfe6997955e9299c5b3522f4a1aba676b3a4757240bc29"
+      "bytes": 37218,
+      "sha256": "9c33e970b83472e213fb23cc86c6564e7b0e6136da0465fb9ae7ea104d292660"
     }
   },
-  "generated_at_utc": "2026-11-29T05:00:40.154878+00:00",
+  "generated_at_utc": "2026-11-29T05:05:35.826416+00:00",
   "extra": {
-    "phase": "3.1",
-    "kdp_template_verification": "formula-only; official template download unavailable"
+    "phase": "3.1-author",
+    "pen_name": "Ellis Ponderlane"
   }
 }

@@ -23,6 +23,7 @@ from puzzle_publishing_studio.publishing.fonts import (
     ensure_fonts_registered,
 )
 from puzzle_publishing_studio.publishing.layout.grid_drawing import draw_sudoku_grid
+from puzzle_publishing_studio.publishing.pdf_metadata import apply_pdf_metadata
 from puzzle_publishing_studio.sudoku.generator import PuzzleResult
 from puzzle_publishing_studio.sudoku.grid import is_complete_solution
 from puzzle_publishing_studio.sudoku.inventory import load_batch_from_json
@@ -195,12 +196,24 @@ def _draw_front(
     canvas.drawCentredString(bx + bw / 2.0, by + pad_y, badge)
     y = by - 18
 
-    # Publisher wordmark: keep glyph box fully inside trim (≥0.25" from fold/edge)
+    # Author pen name + publisher wordmark, fully inside trim (≥0.25" inset)
     brand = spec.brand.upper()
-    brand_size = _fit_font_size(brand, FONT_BOLD, content_width, preferred=16, minimum=14)
+    brand_size = _fit_font_size(brand, FONT_BOLD, content_width, preferred=14, minimum=12)
+    author = (spec.author or "").strip()
+    author_size = 0.0
+    if author:
+        author_size = _fit_font_size(
+            author, FONT_REGULAR, content_width, preferred=16, minimum=14
+        )
     brand_descent = brand_size * 0.25
     brand_baseline = y0 + safe + brand_descent + 2.0
-    brand_reserve = brand_baseline - y0 + brand_size + 10.0
+    if author:
+        author_baseline = brand_baseline + brand_size * 1.35
+        stack_top = author_baseline + author_size
+    else:
+        author_baseline = brand_baseline
+        stack_top = brand_baseline + brand_size
+    brand_reserve = stack_top - y0 + 12.0
 
     available = y - (y0 + brand_reserve) - 8
     if available < 200:
@@ -232,6 +245,9 @@ def _draw_front(
     )
 
     canvas.setFillColor(_rgb(colors.white))
+    if author:
+        canvas.setFont(FONT_REGULAR, author_size)
+        canvas.drawCentredString(x0 + w / 2.0, author_baseline, author)
     canvas.setFont(FONT_BOLD, brand_size)
     canvas.drawCentredString(x0 + w / 2.0, brand_baseline, brand)
 
@@ -424,6 +440,13 @@ def build_cover_pdf(
     canvas = Canvas(
         str(destination),
         pagesize=(dims.full_width_pt, dims.full_height_pt),
+    )
+    apply_pdf_metadata(
+        canvas,
+        title=spec.title,
+        author=spec.author,
+        subject=spec.subtitle,
+        brand=spec.brand,
     )
     _draw_back(canvas, dims=dims, spec=spec)
     _draw_spine(canvas, dims=dims, spec=spec)

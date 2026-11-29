@@ -32,17 +32,26 @@ def test_locked_page_count_for_100_puzzle_book() -> None:
     assert spec.expected_page_count == LOCKED_INTERIOR_PAGE_COUNT == 154
 
 
-def test_author_and_copyright_not_invented() -> None:
-    spec = default_book_spec(puzzle_count=10)
-    assert spec.author is None
-    assert spec.copyright_holder is None
+def test_default_author_pen_name_is_ellis_ponderlane() -> None:
+    from puzzle_publishing_studio.publishing.book_spec import DEFAULT_AUTHOR_PEN_NAME
     from puzzle_publishing_studio.publishing.pdf_builder import (
         _copyright_line,
         _optional_publication_block,
     )
 
+    spec = default_book_spec(puzzle_count=10)
+    assert spec.author == DEFAULT_AUTHOR_PEN_NAME == "Ellis Ponderlane"
+    assert spec.copyright_holder is None
     assert "Copyright notice" in _copyright_line(spec)
-    assert _optional_publication_block(spec) == ""
+    assert "Author: Ellis Ponderlane" in _optional_publication_block(spec)
+    assert spec.copyright_holder is None
+
+
+def test_author_pen_name_is_configurable() -> None:
+    spec = default_book_spec(puzzle_count=10, author="Future Pen Name")
+    assert spec.author == "Future Pen Name"
+    blank = default_book_spec(puzzle_count=10, author=None)
+    assert blank.author is None
 
 
 def test_footer_glyph_estimate_inside_kdp_band() -> None:
