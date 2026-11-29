@@ -10,6 +10,12 @@ from pathlib import Path
 from puzzle_publishing_studio import __version__
 from puzzle_publishing_studio.core.exceptions import GenerationError
 from puzzle_publishing_studio.publishing.book_spec import default_book_spec
+from puzzle_publishing_studio.publishing.cover.cover_builder import build_cover_pdf
+from puzzle_publishing_studio.publishing.cover.cover_qa import (
+    run_cover_qa,
+    write_cover_qa_report,
+)
+from puzzle_publishing_studio.publishing.cover.cover_spec import CoverSpec
 from puzzle_publishing_studio.publishing.pdf_builder import build_book_pdf
 from puzzle_publishing_studio.publishing.preview import render_preview_pages
 from puzzle_publishing_studio.publishing.qa import run_pdf_qa, write_qa_report
@@ -22,8 +28,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="pps-sudoku",
         description=(
-            "Puzzle Publishing Studio — Sudoku generation and print-ready "
-            "PDF interiors (Phase 2)."
+            "Puzzle Publishing Studio — Sudoku generation, print-ready "
+            "PDF interiors, and paperback covers."
         ),
     )
     parser.add_argument(
@@ -112,6 +118,43 @@ def build_parser() -> argparse.ArgumentParser:
         type=str,
         default=None,
         help="Publishing brand on the title page (default: Ponderlane Press)",
+    )
+
+    cover = sub.add_parser(
+        "build-cover",
+        help="Generate a full-wrap KDP paperback cover PDF from the interior page count",
+    )
+    cover.add_argument(
+        "--interior-pdf",
+        type=Path,
+        default=Path("output/sudoku_book_100_final.pdf"),
+        help="Interior PDF used to read the actual page count",
+    )
+    cover.add_argument(
+        "--inventory",
+        type=Path,
+        default=Path("output/sudoku_book_100.json"),
+        help="Published puzzle inventory JSON for the cover grid",
+    )
+    cover.add_argument(
+        "--pdf",
+        type=Path,
+        default=Path("output/sudoku_book_cover.pdf"),
+    )
+    cover.add_argument(
+        "--qa-report",
+        type=Path,
+        default=Path("output/cover_qa_report.json"),
+    )
+    cover.add_argument("--title", type=str, default=None)
+    cover.add_argument("--subtitle", type=str, default=None)
+    cover.add_argument("--brand", type=str, default=None)
+    cover.add_argument("--cover-puzzle-id", type=int, default=1)
+    cover.add_argument(
+        "--page-count",
+        type=int,
+        default=None,
+        help="Override page count instead of reading the interior PDF",
     )
     return parser
 
@@ -242,10 +285,60 @@ def _cmd_build_book(args: argparse.Namespace) -> int:
     return 0 if qa.passed else 1
 
 
+def _cmd_build_cover(args: argparse.Namespace) -> int:
+    spec = CoverSpec(
+        inventory_path=Path(args.inventory),
+        interior_pdf=Path(args.interior_pdf),
+        cover_puzzle_id=args.cover_puzzle_id,
+    )
+    if args.title:
+        spec.title = args.title
+    if args.subtitle:
+        spec.subtitle = args.subtitle
+        spec.copy.subtitle = args.subtitle
+    if args.brand:
+        spec.brand = args.brand
+        spec.copy.spine_brand = args.brand.upper()
+
+    try:
+        pdf_path, dims, puzzle = build_cover_pdf(
+            args.pdf,
+            spec=spec,
+            interior_pdf=args.interior_pdf,
+            page_count=args.page_count,
+        )
+    except (GenerationError, ValueError, FileNotFoundError) as exc:
+        print(f"Cover build failed: {exc}", file=sys.stderr)
+        return 1
+
+    qa = run_cover_qa(pdf_path, dims=dims, spec=spec, puzzle=puzzle)
+    write_cover_qa_report(qa, args.qa_report)
+
+    print(f"Cover PDF: {pdf_path}")
+    print(
+        f"Dimensions: {dims.full_width_in:.6f}×{dims.full_height_in:.6f} in "
+        f"(spine={dims.spine_width_in:.6f} in, pages={dims.page_count})"
+    )
+    print(f"QA: {Path(args.qa_report).resolve()} passed={qa.passed}")
+    for issue in qa.issues:
+        print(f"  QA issue: {issue}")
+    print(f"KDP template: {qa.details.get('kdp_template_verification')}")
+    return 0 if qa.passed else 1
+
+
 def main(argv: list[str] | None = None) -> int:
     raw = list(sys.argv[1:] if argv is None else argv)
+    known = {
+        "generate",
+        "stress-test",
+        "build-book",
+        "build-cover",
+        "-h",
+        "--help",
+        "--version",
+    }
     # Back-compat: `pps-sudoku -n 10` => generate
-    if raw and raw[0] not in {"generate", "stress-test", "build-book", "-h", "--help", "--version"}:
+    if raw and raw[0] not in known:
         if raw[0].startswith("-"):
             raw = ["generate", *raw]
     parser = build_parser()
@@ -257,6 +350,8 @@ def main(argv: list[str] | None = None) -> int:
         return _cmd_stress(args)
     if args.command == "build-book":
         return _cmd_build_book(args)
+    if args.command == "build-cover":
+        return _cmd_build_cover(args)
     parser.print_help()
     return 2
 

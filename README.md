@@ -5,9 +5,10 @@ Modular toolkit for generating professional, print-ready puzzle books for Amazon
 **Phase 1:** mathematically verified Sudoku generation engine  
 **Phase 2:** engine hardening + print-ready PDF interiors  
 **Phase 2.1:** professional layout refinement — reuses the published puzzle inventory  
-**Phase 2.2:** final publication prep (this release) — Ponderlane Press brand, copyright field omission, notes/footer QA
+**Phase 2.2:** final publication prep — Ponderlane Press brand, copyright field omission, notes/footer QA  
+**Phase 3:** automated paperback cover generation (this release)
 
-No GUI, cover generator, word-search engine, external API, or automated publishing yet.
+No GUI, word-search engine, external API, or automated publishing.
 
 ## Features
 
@@ -21,13 +22,23 @@ No GUI, cover generator, word-search engine, external API, or automated publishi
 - Stress-test command for 1,000 independently re-validated puzzles
 - Never silently accepts invalid puzzles or relaxes easy-only rules
 
-### Publishing
+### Publishing — interiors
 - ReportLab vector PDF interiors (8.5×11 in, B&W, no bleed)
 - Atkinson Hyperlegible Regular/Bold embedded (OFL license retained)
 - Large-print defaults: body 18 pt, puzzle digits 30 pt, minimum 16 pt
 - Mirrored inside/outside margins for odd/even pages
 - Editable front-matter text files
 - Automated PDF QA + PNG page previews
+
+### Publishing — covers (Phase 3)
+- ReportLab vector full-wrap paperback cover PDF
+- Dimensions calculated from the actual interior page count
+- White-paper spine: `pages × 0.002252` in; exterior bleed 0.125 in
+- Configurable title, subtitle, brand, colors, copy, trim, and cover puzzle
+- Calm Clarity front (deep teal `#0F4C5C`, cream `#FFF6E8`), cream back, teal spine
+- Mathematically verified 9×9 grid from the published inventory
+- Empty reserved KDP barcode zone (no fake barcode/ISBN)
+- Cover QA with size, text, spine-clearance, and barcode-zone checks
 
 ### Canonical fingerprint limitation
 Canonical fingerprints detect **digit renaming** only. They do **not** detect rotations, reflections, band/stack permutations, or transpose equivalents.
@@ -67,48 +78,56 @@ python -m puzzle_publishing_studio stress-test -n 1000 -s 20261128 \
 
 Inventory distinctions:
 - **Published inventory:** `output/sudoku_book_100.json` (validated puzzle dataset)
-- **Draft book:** layout PDF rendered from that inventory (e.g. `sudoku_book_100_v2.pdf`)
-- **Internal sample:** short layout PDF from the same inventory (e.g. `sudoku_sample_10_v2.pdf`)
+- **Final interior:** `output/sudoku_book_100_final.pdf` (154 pages)
+- **Internal sample:** short layout PDF from the same inventory
 
 ```bash
-# Internal 10-puzzle layout sample (reuses inventory; does not regenerate)
-python -m puzzle_publishing_studio build-book -n 10 \
-  --book-id sudoku-sample-10-v2 \
-  --from-json output/sudoku_book_100.json \
-  --pdf output/sudoku_sample_10_v2.pdf \
-  --qa-report output/qa_report_sample_10_v2.json \
-  --preview-dir output/previews \
-  --copyright-holder "Your Name" --copyright-year 2026
-
-# 100-puzzle draft interior (154 pages) from the same inventory
+# Final 100-puzzle interior from the published inventory
 python -m puzzle_publishing_studio build-book -n 100 \
-  --book-id sudoku-book-100-v2 \
+  --book-id sudoku-book-100-final \
   --from-json output/sudoku_book_100.json \
-  --pdf output/sudoku_book_100_v2.pdf \
-  --qa-report output/qa_report_v2.json \
+  --pdf output/sudoku_book_100_final.pdf \
+  --qa-report output/qa_report_final.json \
   --preview-dir output/previews \
-  --copyright-holder "Your Name" --copyright-year 2026
+  --brand "Ponderlane Press"
 ```
+
+### Build a full-wrap paperback cover
+
+```bash
+python -m puzzle_publishing_studio build-cover \
+  --interior-pdf output/sudoku_book_100_final.pdf \
+  --inventory output/sudoku_book_100.json \
+  --pdf output/sudoku_book_cover.pdf \
+  --qa-report output/cover_qa_report.json
+```
+
+Page count is read from the interior PDF. Cover width/height follow KDP white-paper formulas.
 
 Legacy flat flags still work for generation: `python -m puzzle_publishing_studio -n 10 -s 424242`.
 
-## Default book specification
+## Default product specification
 
 | Setting | Value |
 |--------|--------|
+| Brand | Ponderlane Press (provisional, configurable) |
 | Title | Big & Easy Sudoku for Seniors |
 | Subtitle | 100 Large-Print Puzzles for Beginners with Easy-to-Read Solutions |
-| Trim | 8.5 × 11 in (612 × 792 pt) |
+| Trim | 8.5 × 11 in |
+| Format | Paperback, black ink, white paper, matte cover |
+| Interior pages | 154 |
+| Spine (154 pp) | 0.346808 in |
+| Full-wrap cover | 17.596808 × 11.25 in (includes 0.125 in bleed) |
+| ISBN | Free KDP ISBN (barcode zone left empty) |
+| Target price | $11.99 |
 | Front matter | 4 pages (editable under `content/front_matter/`) |
-| Puzzles | 100 (1 per page) |
-| Solutions | 2 per page |
-| Total pages | 154 |
-| Inside / outside margins | 0.75 in / 0.625 in (mirrored) |
-| Top / bottom margins | 0.75 in |
-| Grid | ~7 in square |
 | Font | Atkinson Hyperlegible (embedded) |
 
-Publisher and ISBN fields are optional and left blank unless you supply them. Front-matter files must not invent ISBNs or medical claims.
+Publisher and ISBN fields on the interior are optional and left blank unless you supply them. Front-matter files must not invent ISBNs or medical claims.
+
+### KDP cover template verification
+
+The official interactive KDP cover-calculator template could not be downloaded in this environment (calculator system error / authenticated interactive download). Dimensions are verified against published KDP formulas (help topic G201953020).
 
 ## Tests
 
@@ -124,6 +143,7 @@ content/front_matter/         # editable title/copyright/rules/example text
 src/puzzle_publishing_studio/
   sudoku/                     # generation, solvers, fingerprints, stress test
   publishing/                 # book spec, PDF builder, QA, previews
+    cover/                    # full-wrap cover dimensions, builder, QA
 tests/
 output/                       # generated JSON/PDF/QA artifacts
 ```
