@@ -11,6 +11,10 @@ DEFAULT_CONTENT_DIR = REPO_ROOT / "content" / "front_matter"
 DEFAULT_FONT_DIR = REPO_ROOT / "assets" / "fonts"
 DEFAULT_INVENTORY_PATH = REPO_ROOT / "output" / "sudoku_book_100.json"
 
+# Locked interior page count for the 100-puzzle final product.
+LOCKED_INTERIOR_PAGE_COUNT = 154
+LOCKED_PUZZLE_COUNT = 100
+
 
 @dataclass
 class TypographySpec:
@@ -39,6 +43,18 @@ class MarginSpec:
 
 
 @dataclass
+class FooterSpec:
+    """KDP-compliant folio (page-number) band inside the bottom margin.
+
+    Live folio glyphs must stay within this band:
+    - above ``min_edge_clearance_in`` from the trim edge
+    - at or below the content box (``margins.bottom_in``)
+    """
+
+    min_edge_clearance_in: float = 0.25
+
+
+@dataclass
 class BookSpec:
     title: str = "Big & Easy Sudoku for Seniors"
     subtitle_template: str = (
@@ -47,9 +63,12 @@ class BookSpec:
     # Provisional publishing brand (pending trademark clearance).
     brand: str = "Ponderlane Press"
     publisher: str | None = None
+    # Legal fields — optional; never invent values when unset.
+    author: str | None = None
     copyright_holder: str | None = None
     copyright_year: int | None = None
     isbn: str | None = None
+    footer: FooterSpec = field(default_factory=FooterSpec)
     # Target spacing between handwriting lines on puzzle pages (inches).
     notes_line_spacing_in: float = 0.3
     trim_width_in: float = 8.5
@@ -103,6 +122,18 @@ class BookSpec:
             raise ValueError("Phase 2 supports exactly one puzzle per page")
         if self.solutions_per_page < 1:
             raise ValueError("solutions_per_page must be >= 1")
+        if (
+            self.puzzle_count == LOCKED_PUZZLE_COUNT
+            and self.expected_page_count != LOCKED_INTERIOR_PAGE_COUNT
+        ):
+            raise ValueError(
+                f"100-puzzle book must lock at {LOCKED_INTERIOR_PAGE_COUNT} pages, "
+                f"got {self.expected_page_count}"
+            )
+        if self.footer.min_edge_clearance_in <= 0:
+            raise ValueError("footer.min_edge_clearance_in must be > 0")
+        if self.footer.min_edge_clearance_in >= self.margins.bottom_in:
+            raise ValueError("footer clearance must be less than bottom margin")
         ty = self.typography
         if ty.minimum_pt < 16:
             raise ValueError("minimum font size must be at least 16 pt")

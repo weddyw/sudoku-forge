@@ -46,8 +46,10 @@ def _copyright_line(spec: BookSpec) -> str:
 
 
 def _optional_publication_block(spec: BookSpec) -> str:
-    """Publisher/ISBN lines only when those optional fields are set."""
+    """Publisher/ISBN/author lines only when those optional fields are set."""
     lines: list[str] = []
+    if spec.author:
+        lines.append(f"Author: {spec.author}")
     if spec.publisher:
         lines.append(f"Publisher: {spec.publisher}")
     if spec.isbn:
@@ -135,29 +137,62 @@ def _draw_wrapped_text(
     return y
 
 
-def footer_baseline_y(geo: PageGeometry, font_size: float) -> float:
-    """Baseline for page numbers fully inside the bottom margin band.
+def footer_band_reportlab(
+    geo: PageGeometry,
+    *,
+    min_edge_clearance_in: float,
+) -> tuple[float, float]:
+    """Return (band_bottom, band_top) in ReportLab coords for the folio region.
 
-    Keeps approximate glyph bounds above the page edge and below the
-    content area, and horizontally centered in the content width.
+    Folio glyphs must stay entirely inside ``[band_bottom, band_top]``, which
+    sits in the bottom margin between the KDP edge clearance and the content box.
     """
-    edge_pad = 10.0
-    # Approximate ascent/descent for the folio glyph box.
-    descent = font_size * 0.2
-    ascent = font_size * 0.8
-    band_bottom = edge_pad + descent
-    band_top = geo.content_bottom - 4.0 - (ascent - font_size * 0.35)
-    # Prefer visual centering within the usable bottom-margin band.
-    center = (band_bottom + max(band_bottom, band_top)) / 2.0
-    baseline = center - font_size * 0.35
-    return max(band_bottom, min(baseline, geo.content_bottom - ascent - 2.0))
+    band_bottom = min_edge_clearance_in * 72.0
+    band_top = geo.content_bottom
+    if band_top <= band_bottom + 8:
+        raise GenerationError("Footer band is too small for page numbers")
+    return band_bottom, band_top
 
 
-def _draw_page_number(canvas: Canvas, geo: PageGeometry, font_size: float) -> None:
+def footer_baseline_y(
+    geo: PageGeometry,
+    font_size: float,
+    *,
+    min_edge_clearance_in: float = 0.25,
+) -> float:
+    """Baseline for page numbers fully inside the KDP footer band.
+
+    Uses conservative ascent/descent estimates so rendered glyph bounds stay
+    above ``min_edge_clearance_in`` from the trim and below the content box.
+    """
+    band_bottom, band_top = footer_band_reportlab(
+        geo, min_edge_clearance_in=min_edge_clearance_in
+    )
+    # Conservative glyph box relative to baseline (Atkinson-like metrics).
+    descent = font_size * 0.25
+    ascent = font_size * 0.85
+    # Required baseline so glyph bottom >= band_bottom and glyph top <= band_top.
+    min_baseline = band_bottom + descent
+    max_baseline = band_top - ascent
+    if max_baseline < min_baseline:
+        # Prefer clearing the trim edge; keep a tight fit under the content box.
+        return min_baseline
+    return (min_baseline + max_baseline) / 2.0
+
+
+def _draw_page_number(
+    canvas: Canvas,
+    geo: PageGeometry,
+    font_size: float,
+    *,
+    min_edge_clearance_in: float,
+) -> None:
     canvas.setFont(FONT_REGULAR, font_size)
     canvas.drawCentredString(
         geo.content_left + geo.content_width / 2.0,
-        footer_baseline_y(geo, font_size),
+        footer_baseline_y(
+            geo, font_size, min_edge_clearance_in=min_edge_clearance_in
+        ),
         str(geo.page_number),
     )
 
@@ -166,7 +201,12 @@ def _maybe_page_number(canvas: Canvas, spec: BookSpec, geo: PageGeometry) -> Non
     if geo.page_number in spec.suppress_page_numbers_on:
         return
     _assert_font_size(spec, spec.typography.minimum_pt, "page number")
-    _draw_page_number(canvas, geo, spec.typography.minimum_pt)
+    _draw_page_number(
+        canvas,
+        geo,
+        spec.typography.minimum_pt,
+        min_edge_clearance_in=spec.footer.min_edge_clearance_in,
+    )
 
 
 def _title_page(canvas: Canvas, spec: BookSpec, geo: PageGeometry, body: str) -> None:

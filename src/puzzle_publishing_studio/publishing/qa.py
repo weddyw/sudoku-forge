@@ -142,8 +142,9 @@ def _check_content_margins(doc: pymupdf.Document, spec: BookSpec) -> tuple[bool,
     """Verify rendered text/stroke bounds respect margins, including page numbers.
 
     - Body content must stay inside the content box (top/side/bottom margins).
-    - Page numbers (when printed) must stay inside the bottom-margin folio band
-      and within the left/right margins, with glyphs fully on-page.
+    - Page numbers (when printed) must stay inside the explicit KDP footer band:
+      between ``footer.min_edge_clearance_in`` from the trim edge and the
+      content-box bottom (``margins.bottom_in``), within left/right margins.
     - Vector strokes must stay inside the content box after accounting for
       half of the configured thick stroke width.
     """
@@ -151,14 +152,18 @@ def _check_content_margins(doc: pymupdf.Document, spec: BookSpec) -> tuple[bool,
     violations = 0
     half_stroke = max(spec.typography.thick_line_pt, 2.2) / 2.0
     edge_pad = 2.0
+    clearance_pt = spec.footer.min_edge_clearance_in * 72.0
 
     for i, page in enumerate(doc, start=1):
         left, right, top, bottom = _margins_for_page(spec, i)
         page_w = page.rect.width
         page_h = page.rect.height
         content_bottom_y = page_h - bottom  # pymupdf top-origin
+        # Footer band in PyMuPDF coords (top-origin):
+        #   folio_band_top = content box bottom edge
+        #   folio_band_bottom = page_h - clearance (glyphs must stay above this)
         folio_band_top = content_bottom_y
-        folio_band_bottom = page_h - 4.0  # keep glyphs above physical edge
+        folio_band_bottom = page_h - clearance_pt
 
         # Character-level text bounds (more accurate than block boxes).
         for block in page.get_text("dict").get("blocks", []):
@@ -191,7 +196,11 @@ def _check_content_margins(doc: pymupdf.Document, spec: BookSpec) -> tuple[bool,
                             or y1 > folio_band_bottom + edge_pad
                         ):
                             violations += 1
-                            issues.append(f"page number bounds outside folio band on page {i}")
+                            issues.append(
+                                f"page number bounds outside KDP footer band on page {i} "
+                                f"(bbox y={y0:.1f}..{y1:.1f}, "
+                                f"band={folio_band_top:.1f}..{folio_band_bottom:.1f})"
+                            )
                         continue
 
                     if i in spec.suppress_page_numbers_on and y0 >= folio_band_top - 1:

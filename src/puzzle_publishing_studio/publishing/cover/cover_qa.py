@@ -10,7 +10,7 @@ from typing import Any
 import pymupdf
 from pypdf import PdfReader
 
-from puzzle_publishing_studio.publishing.cover.cover_spec import CoverSpec
+from puzzle_publishing_studio.publishing.cover.cover_spec import TEAL, CoverSpec
 from puzzle_publishing_studio.publishing.cover.dimensions import (
     SPINE_TEXT_CLEARANCE_IN,
     CoverDimensions,
@@ -27,6 +27,13 @@ KDP_TEMPLATE_VERIFICATION = (
     "against published KDP formulas (help topic G201953020): white paper spine = "
     "pages × 0.002252; full wrap = bleed + trim + spine + trim + bleed; "
     "bleed = 0.125 in."
+)
+
+# Deep teal #0F4C5C in 0–255
+TEAL_RGB = (
+    int(round(TEAL[0] * 255)),
+    int(round(TEAL[1] * 255)),
+    int(round(TEAL[2] * 255)),
 )
 
 
@@ -54,11 +61,7 @@ def _page_size_matches(reader: PdfReader, dims: CoverDimensions) -> bool:
 
 
 def _barcode_zone_empty(page: pymupdf.Page, zone: tuple[float, float, float, float]) -> bool:
-    """Barcode zone must contain no text and no barcode-like graphics.
-
-    Solid background fills (cream/white panel) are allowed so KDP can stamp
-    the official barcode into an otherwise empty reserved rectangle.
-    """
+    """Barcode zone must contain no text and no barcode-like graphics."""
     x0, y0, x1, y1 = zone
     page_h = page.rect.height
     clip = pymupdf.Rect(x0, page_h - y1, x1, page_h - y0)
@@ -91,6 +94,118 @@ def _spine_text_clearance(page: pymupdf.Page, dims: CoverDimensions) -> tuple[bo
                 if dims.spine_left_pt - 1 <= cx <= dims.spine_left_pt + dims.spine_width_pt + 1:
                     if x0 < spine_x0 - 0.75 or x1 > spine_x1 + 0.75:
                         return False, f"spine glyph {text!r} violates fold clearance"
+    return True, ""
+
+
+def _front_brand_inside_trim(page: pymupdf.Page, dims: CoverDimensions) -> tuple[bool, str]:
+    """Publisher wordmark glyph box must stay inside the front trim (≥0.25\" inset)."""
+    safe = 0.25 * 72.0
+    page_h = page.rect.height
+    front_x0 = dims.front_left_pt
+    front_x1 = dims.front_left_pt + dims.trim_width_pt
+    # PyMuPDF top-origin: larger y is lower on the page.
+    # Max allowed glyph bottom = page_h - (trim_bottom_rl + safe)
+    max_glyph_bottom = page_h - (dims.panel_bottom_pt + safe)
+    min_glyph_top = page_h - (dims.panel_bottom_pt + dims.trim_height_pt - safe)
+    for block in page.get_text("dict").get("blocks", []):
+        for line in block.get("lines", []):
+            for span in line.get("spans", []):
+                text = (span.get("text") or "").strip().upper()
+                if "PONDERLANE" not in text:
+                    continue
+                x0, y0, x1, y1 = span["bbox"]
+                cx = (x0 + x1) / 2.0
+                if not (front_x0 - 1 <= cx <= front_x1 + 1):
+                    continue
+                # Prefer the lower front-panel wordmark (ignore spine text)
+                if y1 < page_h * 0.55:
+                    continue
+                if y1 > max_glyph_bottom + 0.75:
+                    return (
+                        False,
+                        f"front brand glyph extends below trim safe inset "
+                        f"({text!r} y1={y1:.1f} > {max_glyph_bottom:.1f})",
+                    )
+                if y0 < min_glyph_top - 0.75:
+                    return False, f"front brand glyph outside top trim safe inset ({text!r})"
+                if x0 < front_x0 + safe - 1 or x1 > front_x1 - safe + 1:
+                    return False, f"front brand glyph outside side trim safe inset ({text!r})"
+                return True, ""
+    return False, "front brand wordmark not found inside trim"
+
+
+def _right_bleed_coverage(page: pymupdf.Page, dims: CoverDimensions) -> tuple[bool, dict[str, Any]]:
+    """Inspect rendered edge pixels: right exterior bleed must be teal, not white."""
+    # Render at 2× for stable sampling
+    mat = pymupdf.Matrix(2, 2)
+    pix = page.get_pixmap(matrix=mat, alpha=False)
+    scale = 2.0
+    full_w = dims.full_width_pt * scale
+    # Sample the outermost ~bleed width on the right, mid and corners vertically
+    bleed_px = max(2, int(dims.bleed_pt * scale) - 1)
+    right_edge = int(round(full_w)) - 1
+    if right_edge >= pix.width:
+        right_edge = pix.width - 1
+    ys = [
+        int(pix.height * 0.1),
+        int(pix.height * 0.5),
+        int(pix.height * 0.9),
+    ]
+    white_hits = 0
+    teal_hits = 0
+    samples = 0
+    for x in range(right_edge - bleed_px + 1, right_edge + 1):
+        if x < 0 or x >= pix.width:
+            continue
+        for y in ys:
+            r, g, b = pix.pixel(x, y)
+            samples += 1
+            if r > 245 and g > 245 and b > 245:
+                white_hits += 1
+            # Allow modest anti-aliasing distance from exact teal
+            if (
+                abs(r - TEAL_RGB[0]) <= 18
+                and abs(g - TEAL_RGB[1]) <= 18
+                and abs(b - TEAL_RGB[2]) <= 18
+            ):
+                teal_hits += 1
+    ok = white_hits == 0 and teal_hits >= max(1, samples // 2)
+    return ok, {
+        "samples": samples,
+        "white_hits": white_hits,
+        "teal_hits": teal_hits,
+        "right_edge_px": right_edge,
+        "bleed_px_sampled": bleed_px,
+        "pixmap_size": [pix.width, pix.height],
+    }
+
+
+def _thumbnail_sudoku_readable(page: pymupdf.Page, dims: CoverDimensions) -> tuple[bool, str]:
+    """Rough thumbnail check: SUDOKU remains present and high-contrast when scaled down."""
+    mat = pymupdf.Matrix(0.15, 0.15)
+    page_h = page.rect.height
+    x0 = dims.front_left_pt
+    x1 = dims.front_left_pt + dims.trim_width_pt
+    y_bottom_rl = dims.panel_bottom_pt
+    y_top_rl = dims.panel_bottom_pt + dims.trim_height_pt
+    clip = pymupdf.Rect(x0, page_h - y_top_rl, x1, page_h - y_bottom_rl)
+    pix = page.get_pixmap(matrix=mat, clip=clip, alpha=False)
+    # Ensure we still have non-flat content (title/grid contrast)
+    if pix.width < 40 or pix.height < 40:
+        return False, "thumbnail pixmap too small"
+    # Sample variance
+    vals = []
+    step = max(1, pix.width // 20)
+    for x in range(0, pix.width, step):
+        for y in range(0, pix.height, step):
+            r, g, b = pix.pixel(x, y)
+            vals.append((r + g + b) / 3.0)
+    if not vals:
+        return False, "no thumbnail samples"
+    mean = sum(vals) / len(vals)
+    var = sum((v - mean) ** 2 for v in vals) / len(vals)
+    if var < 80:
+        return False, f"thumbnail contrast too low (var={var:.1f})"
     return True, ""
 
 
@@ -132,6 +247,11 @@ def run_cover_qa(
     if not is_logically_solvable(puzzle.puzzle):
         issues.append("cover puzzle is not beginner-solvable")
 
+    bleed_ok = False
+    bleed_details: dict[str, Any] = {}
+    brand_ok = False
+    thumb_ok = False
+
     doc = pymupdf.open(str(path))
     try:
         page = doc[0]
@@ -142,6 +262,8 @@ def run_cover_qa(
             "RELAX. SOLVE. ENJOY.",
             "PONDERLANE PRESS",
             "BIG & EASY SUDOKU",
+            "BIG & EASY",
+            "FOR SENIORS",
         ]
         for needle in required:
             if needle not in text_norm:
@@ -154,6 +276,21 @@ def run_cover_qa(
         ok, msg = _spine_text_clearance(page, dims)
         if not ok:
             issues.append(msg)
+
+        brand_ok, brand_msg = _front_brand_inside_trim(page, dims)
+        if not brand_ok:
+            issues.append(brand_msg)
+
+        bleed_ok, bleed_details = _right_bleed_coverage(page, dims)
+        if not bleed_ok:
+            issues.append(
+                f"right-edge bleed incomplete: white_hits={bleed_details.get('white_hits')} "
+                f"teal_hits={bleed_details.get('teal_hits')}"
+            )
+
+        thumb_ok, thumb_msg = _thumbnail_sudoku_readable(page, dims)
+        if not thumb_ok:
+            issues.append(f"thumbnail readability: {thumb_msg}")
     finally:
         doc.close()
 
@@ -167,10 +304,14 @@ def run_cover_qa(
         "barcode_zone_pt": list(barcode_zone_pts(dims)),
         "kdp_template_verification": KDP_TEMPLATE_VERIFICATION,
         "size_ok": size_ok,
+        "right_bleed_ok": bleed_ok,
+        "right_bleed_details": bleed_details,
+        "front_brand_inside_trim": brand_ok,
+        "thumbnail_ok": thumb_ok,
     }
     return CoverQAReport(
         pdf_path=str(path.resolve()),
-        passed=len(issues) == 0 and size_ok,
+        passed=len(issues) == 0 and size_ok and bleed_ok and brand_ok and thumb_ok,
         issues=issues,
         details=details,
     )

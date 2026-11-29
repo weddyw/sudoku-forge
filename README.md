@@ -6,9 +6,10 @@ Modular toolkit for generating professional, print-ready puzzle books for Amazon
 **Phase 2:** engine hardening + print-ready PDF interiors  
 **Phase 2.1:** professional layout refinement — reuses the published puzzle inventory  
 **Phase 2.2:** final publication prep — Ponderlane Press brand, copyright field omission, notes/footer QA  
-**Phase 3:** automated paperback cover generation (this release)
+**Phase 3:** automated paperback cover generation  
+**Phase 3.1:** final print preflight and cover refinement (this release)
 
-No GUI, word-search engine, external API, or automated publishing.
+No GUI, word-search engine, external API, or automated publishing. Interior page count for the 100-puzzle book is **locked at 154**.
 
 ## Features
 
@@ -30,15 +31,18 @@ No GUI, word-search engine, external API, or automated publishing.
 - Editable front-matter text files
 - Automated PDF QA + PNG page previews
 
-### Publishing — covers (Phase 3)
+### Publishing — covers (Phase 3 / 3.1)
 - ReportLab vector full-wrap paperback cover PDF
-- Dimensions calculated from the actual interior page count
-- White-paper spine: `pages × 0.002252` in; exterior bleed 0.125 in
+- Dimensions calculated from the actual interior page count (locked 154 for the final book)
+- White-paper spine: `pages × 0.002252` in; exterior bleed 0.125 in (edge-pixel bleed regression tests)
 - Configurable title, subtitle, brand, colors, copy, trim, and cover puzzle
 - Calm Clarity front (deep teal `#0F4C5C`, cream `#FFF6E8`), cream back, teal spine
 - Mathematically verified 9×9 grid from the published inventory
 - Empty reserved KDP barcode zone (no fake barcode/ISBN)
-- Cover QA with size, text, spine-clearance, and barcode-zone checks
+- Explicit KDP footer band for interior page numbers (≥0.25 in from trim)
+- Cover QA with size, text, spine-clearance, barcode-zone, bleed, and thumbnail checks
+- Optional `author` / `copyright_holder` (never invented when unset)
+- `output/book_manifest.json` for final artifact hashes
 
 ### Canonical fingerprint limitation
 Canonical fingerprints detect **digit renaming** only. They do **not** detect rotations, reflections, band/stack permutations, or transpose equivalents.
@@ -98,11 +102,11 @@ python -m puzzle_publishing_studio build-book -n 100 \
 python -m puzzle_publishing_studio build-cover \
   --interior-pdf output/sudoku_book_100_final.pdf \
   --inventory output/sudoku_book_100.json \
-  --pdf output/sudoku_book_cover.pdf \
-  --qa-report output/cover_qa_report.json
+  --pdf output/sudoku_book_cover_final.pdf \
+  --qa-report output/cover_qa_report_final.json
 ```
 
-Page count is read from the interior PDF. Cover width/height follow KDP white-paper formulas.
+Page count is read from the interior PDF (154 locked for the final book). Cover width/height follow KDP white-paper formulas.
 
 Legacy flat flags still work for generation: `python -m puzzle_publishing_studio -n 10 -s 424242`.
 

@@ -1,5 +1,5 @@
 {
-  "pdf_path": "/agent/repos/tmp-5e4c028c71cd60db/output/sudoku_book_cover.pdf",
+  "pdf_path": "/agent/repos/tmp-5e4c028c71cd60db/output/sudoku_book_cover_final.pdf",
   "passed": true,
   "issues": [],
   "details": {
@@ -28,6 +28,20 @@
       113.39999999999999
     ],
     "kdp_template_verification": "Official interactive KDP cover-calculator template download could not be completed in this environment (calculator page returned a system error / requires authenticated interactive download). Dimensions were verified against published KDP formulas (help topic G201953020): white paper spine = pages \u00d7 0.002252; full wrap = bleed + trim + spine + trim + bleed; bleed = 0.125 in.",
-    "size_ok": true
+    "size_ok": true,
+    "right_bleed_ok": true,
+    "right_bleed_details": {
+      "samples": 51,
+      "white_hits": 0,
+      "teal_hits": 48,
+      "right_edge_px": 2533,
+      "bleed_px_sampled": 17,
+      "pixmap_size": [
+        2534,
+        1620
+      ]
+    },
+    "front_brand_inside_trim": true,
+    "thumbnail_ok": true
   }
 }

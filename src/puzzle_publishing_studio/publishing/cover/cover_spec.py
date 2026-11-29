@@ -28,6 +28,8 @@ class CoverCopy:
     subtitle: str = (
         "100 Large-Print Puzzles for Beginners with Easy-to-Read Solutions"
     )
+    subtitle_line1: str = "100 Large-Print Puzzles for Beginners"
+    subtitle_line2: str = "with Easy-to-Read Solutions"
     large_print_badge: str = "LARGE PRINT"
     back_headline: str = "Relax. Solve. Enjoy."
     back_intro: str = (

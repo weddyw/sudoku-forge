@@ -112,6 +112,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     book.add_argument("--copyright-holder", type=str, default=None)
     book.add_argument("--copyright-year", type=int, default=None)
+    book.add_argument(
+        "--author",
+        type=str,
+        default=None,
+        help="Optional author name (omitted from copyright page when unset)",
+    )
     book.add_argument("--isbn", type=str, default=None)
     book.add_argument(
         "--brand",
@@ -236,6 +242,8 @@ def _cmd_build_book(args: argparse.Namespace) -> int:
         overrides["copyright_holder"] = args.copyright_holder
     if args.copyright_year:
         overrides["copyright_year"] = args.copyright_year
+    if getattr(args, "author", None):
+        overrides["author"] = args.author
     if args.isbn:
         overrides["isbn"] = args.isbn
     if args.brand:

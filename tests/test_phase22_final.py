@@ -67,9 +67,15 @@ def test_notes_line_spacing_about_0_3_inch() -> None:
 def test_footer_baseline_inside_bottom_margin() -> None:
     spec = default_book_spec(puzzle_count=10)
     geo = page_geometry(spec, 5)
-    baseline = footer_baseline_y(geo, spec.typography.minimum_pt)
-    assert baseline > 8
-    assert baseline < geo.content_bottom
+    font = spec.typography.minimum_pt
+    baseline = footer_baseline_y(
+        geo, font, min_edge_clearance_in=spec.footer.min_edge_clearance_in
+    )
+    clearance = spec.footer.min_edge_clearance_in * 72.0
+    descent = font * 0.25
+    ascent = font * 0.85
+    assert baseline - descent >= clearance - 1e-6
+    assert baseline + ascent <= geo.content_bottom + 1e-6
 
 
 def test_final_sample_render_and_qa(tmp_path: Path) -> None:
