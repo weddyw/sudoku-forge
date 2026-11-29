@@ -9,10 +9,10 @@
     "min_clues": 30,
     "max_clues": 45,
     "generation_attempts": 10,
-    "generated_at": "2026-11-28T19:20:30.282762+00:00",
+    "generated_at": "2026-11-29T03:53:40.196483+00:00",
     "book_id": "phase1-batch10",
     "stats": {
-      "generation_seconds": 0.6288,
+      "generation_seconds": 0.6105,
       "attempts": 10,
       "failed_attempts": 0,
       "duplicate_rejections": 0,

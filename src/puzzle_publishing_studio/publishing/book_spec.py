@@ -9,17 +9,21 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_CONTENT_DIR = REPO_ROOT / "content" / "front_matter"
 DEFAULT_FONT_DIR = REPO_ROOT / "assets" / "fonts"
+DEFAULT_INVENTORY_PATH = REPO_ROOT / "output" / "sudoku_book_100.json"
 
 
 @dataclass
 class TypographySpec:
     body_pt: float = 18.0
     minimum_pt: float = 16.0
-    title_pt: float = 28.0
+    title_pt: float = 32.0
     subtitle_pt: float = 18.0
     puzzle_digit_pt: float = 30.0
-    solution_digit_pt: float = 16.0
-    header_pt: float = 16.0
+    solution_digit_pt: float = 18.0
+    header_pt: float = 18.0  # "Solutions" page title
+    puzzle_header_pt: float = 26.0  # centered "Puzzle 001"
+    difficulty_pt: float = 16.0
+    solution_label_pt: float = 16.0
     thin_line_pt: float = 0.75
     thick_line_pt: float = 2.2
 
@@ -37,10 +41,13 @@ class MarginSpec:
 @dataclass
 class BookSpec:
     title: str = "Big & Easy Sudoku for Seniors"
-    subtitle: str = (
-        "100 Large-Print Puzzles for Beginners with Easy-to-Read Solutions"
+    subtitle_template: str = (
+        "{puzzle_count} Large-Print Puzzles for Beginners with Easy-to-Read Solutions"
     )
     publisher: str | None = None
+    copyright_holder: str | None = None
+    copyright_year: int | None = None
+    isbn: str | None = None
     trim_width_in: float = 8.5
     trim_height_in: float = 11.0
     puzzle_count: int = 100
@@ -57,6 +64,13 @@ class BookSpec:
     min_clues: int = 30
     max_clues: int = 45
     book_id: str = "sudoku-book-100"
+    # Physical pages 1–2 (title, copyright) omit printed page numbers.
+    suppress_page_numbers_on: tuple[int, ...] = (1, 2)
+    inventory_path: Path = field(default_factory=lambda: DEFAULT_INVENTORY_PATH)
+
+    @property
+    def subtitle(self) -> str:
+        return self.subtitle_template.format(puzzle_count=self.puzzle_count)
 
     @property
     def page_width_pt(self) -> float:
@@ -68,7 +82,7 @@ class BookSpec:
 
     @property
     def puzzle_pages(self) -> int:
-        return self.puzzle_count  # one puzzle per page
+        return self.puzzle_count
 
     @property
     def solution_pages(self) -> int:
@@ -85,15 +99,25 @@ class BookSpec:
             raise ValueError("Phase 2 supports exactly one puzzle per page")
         if self.solutions_per_page < 1:
             raise ValueError("solutions_per_page must be >= 1")
-        if self.typography.minimum_pt < 16:
+        ty = self.typography
+        if ty.minimum_pt < 16:
             raise ValueError("minimum font size must be at least 16 pt")
-        if self.typography.body_pt < self.typography.minimum_pt:
-            raise ValueError("body text cannot be below minimum font size")
-        if self.typography.puzzle_digit_pt < self.typography.minimum_pt:
-            raise ValueError("puzzle digits cannot be below minimum font size")
-        if self.typography.solution_digit_pt < self.typography.minimum_pt:
-            raise ValueError("solution digits cannot be below minimum font size")
-        if self.typography.thin_line_pt < 0.75:
+        for label, size in (
+            ("body", ty.body_pt),
+            ("title", ty.title_pt),
+            ("subtitle", ty.subtitle_pt),
+            ("puzzle digits", ty.puzzle_digit_pt),
+            ("solution digits", ty.solution_digit_pt),
+            ("header", ty.header_pt),
+            ("puzzle header", ty.puzzle_header_pt),
+            ("difficulty", ty.difficulty_pt),
+            ("solution label", ty.solution_label_pt),
+        ):
+            if size < ty.minimum_pt:
+                raise ValueError(f"{label} cannot be below minimum font size")
+        if not (24 <= ty.puzzle_header_pt <= 28):
+            raise ValueError("puzzle_header_pt should be in the 24–28 pt range")
+        if ty.thin_line_pt < 0.75:
             raise ValueError("thin grid lines must be at least 0.75 pt")
         usable_width = self.trim_width_in - self.margins.inside_in - self.margins.outside_in
         if self.grid_size_in > usable_width + 1e-6:

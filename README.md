@@ -3,7 +3,8 @@
 Modular toolkit for generating professional, print-ready puzzle books for Amazon KDP.
 
 **Phase 1:** mathematically verified Sudoku generation engine  
-**Phase 2:** engine hardening + print-ready PDF interiors (this release)
+**Phase 2:** engine hardening + print-ready PDF interiors  
+**Phase 2.1:** professional layout refinement (this release) — reuses the published puzzle inventory; does not regenerate puzzles
 
 No GUI, cover generator, word-search engine, external API, or automated publishing yet.
 
@@ -63,24 +64,29 @@ python -m puzzle_publishing_studio stress-test -n 1000 -s 20261128 \
 
 ### Build a print-ready book PDF
 
-```bash
-# Internal 10-puzzle layout sample
-python -m puzzle_publishing_studio build-book -n 10 -s 424242 \
-  --book-id sudoku-sample-10 \
-  --pdf output/sudoku_sample_10.pdf \
-  --json output/sudoku_sample_10.json \
-  --qa-report output/qa_report_sample_10.json \
-  --preview-dir output/previews \
-  --fingerprint-db output/sample_fingerprints.sqlite3
+Inventory distinctions:
+- **Published inventory:** `output/sudoku_book_100.json` (validated puzzle dataset)
+- **Draft book:** layout PDF rendered from that inventory (e.g. `sudoku_book_100_v2.pdf`)
+- **Internal sample:** short layout PDF from the same inventory (e.g. `sudoku_sample_10_v2.pdf`)
 
-# 100-puzzle publication interior (154 pages)
-python -m puzzle_publishing_studio build-book -n 100 -s 424242 \
-  --book-id sudoku-book-100 \
-  --pdf output/sudoku_book_100.pdf \
-  --json output/sudoku_book_100.json \
-  --qa-report output/qa_report.json \
+```bash
+# Internal 10-puzzle layout sample (reuses inventory; does not regenerate)
+python -m puzzle_publishing_studio build-book -n 10 \
+  --book-id sudoku-sample-10-v2 \
+  --from-json output/sudoku_book_100.json \
+  --pdf output/sudoku_sample_10_v2.pdf \
+  --qa-report output/qa_report_sample_10_v2.json \
   --preview-dir output/previews \
-  --fingerprint-db output/book_fingerprints.sqlite3
+  --copyright-holder "Your Name" --copyright-year 2026
+
+# 100-puzzle draft interior (154 pages) from the same inventory
+python -m puzzle_publishing_studio build-book -n 100 \
+  --book-id sudoku-book-100-v2 \
+  --from-json output/sudoku_book_100.json \
+  --pdf output/sudoku_book_100_v2.pdf \
+  --qa-report output/qa_report_v2.json \
+  --preview-dir output/previews \
+  --copyright-holder "Your Name" --copyright-year 2026
 ```
 
 Legacy flat flags still work for generation: `python -m puzzle_publishing_studio -n 10 -s 424242`.

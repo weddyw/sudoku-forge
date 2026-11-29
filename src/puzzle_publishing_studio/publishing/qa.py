@@ -7,10 +7,14 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+import pymupdf
 from pypdf import PdfReader
 
 from puzzle_publishing_studio.publishing.book_spec import BookSpec
+from puzzle_publishing_studio.publishing.layout.geometry import page_geometry
+from puzzle_publishing_studio.publishing.layout.metrics import puzzle_page_layout
 from puzzle_publishing_studio.sudoku.batch import BatchResult
+from puzzle_publishing_studio.sudoku.grid import SIZE, Grid, empty_grid
 from puzzle_publishing_studio.sudoku.solvers.backtracking import solve
 from puzzle_publishing_studio.sudoku.solvers.logical import logical_solve
 
@@ -27,6 +31,8 @@ class QAReport:
     solutions_match: bool
     no_duplicate_puzzles: bool
     odd_quantity_ok: bool
+    pdf_digits_match: bool = False
+    margins_ok: bool = False
     issues: list[str] = field(default_factory=list)
     details: dict[str, Any] = field(default_factory=dict)
 
@@ -42,6 +48,8 @@ class QAReport:
             "solutions_match": self.solutions_match,
             "no_duplicate_puzzles": self.no_duplicate_puzzles,
             "odd_quantity_ok": self.odd_quantity_ok,
+            "pdf_digits_match": self.pdf_digits_match,
+            "margins_ok": self.margins_ok,
             "issues": self.issues,
             "details": self.details,
         }
@@ -78,7 +86,6 @@ _STANDARD_PDF_FONTS = {
 
 
 def _fonts_embedded(reader: PdfReader) -> tuple[bool, list[str]]:
-    """Check that custom fonts (Atkinson) are embedded. Returns (ok, font_names)."""
     names: set[str] = set()
     custom_ok = True
     saw_atkinson = False
@@ -119,6 +126,134 @@ def _fonts_embedded(reader: PdfReader) -> tuple[bool, list[str]]:
     return custom_ok and saw_atkinson, sorted(names)
 
 
+def _margins_for_page(spec: BookSpec, page_number: int) -> tuple[float, float, float, float]:
+    if page_number % 2 == 1:
+        left = spec.margins.inside_in * 72
+        right = spec.margins.outside_in * 72
+    else:
+        left = spec.margins.outside_in * 72
+        right = spec.margins.inside_in * 72
+    top = spec.margins.top_in * 72
+    bottom = spec.margins.bottom_in * 72
+    return left, right, top, bottom
+
+
+def _check_content_margins(doc: pymupdf.Document, spec: BookSpec) -> tuple[bool, int, list[str]]:
+    """Verify text and drawn strokes stay within configured margins (page numbers excepted)."""
+    issues: list[str] = []
+    violations = 0
+    stroke_pad = max(spec.typography.thick_line_pt, 2.2) / 2.0 + 0.5
+
+    for i, page in enumerate(doc, start=1):
+        left, right, top, bottom = _margins_for_page(spec, i)
+        page_w = page.rect.width
+        page_h = page.rect.height
+        # Text blocks
+        for block in page.get_text("blocks"):
+            x0, y0, x1, y1 = block[:4]
+            # Allow folio in bottom margin when page numbers are printed
+            if i not in spec.suppress_page_numbers_on:
+                if y1 > page_h - bottom + 2 and y0 > page_h - bottom - 22:
+                    continue
+            if x0 < left - 2 or x1 > page_w - right + 2 or y0 < top - 2:
+                violations += 1
+        # Vector drawings (grid lines / notes lines)
+        drawings = page.get_drawings()
+        for drawing in drawings:
+            rect = drawing.get("rect")
+            if rect is None:
+                continue
+            if (
+                rect.x0 < left - stroke_pad
+                or rect.x1 > page_w - right + stroke_pad
+                or rect.y0 < top - stroke_pad
+                or rect.y1 > page_h - bottom + stroke_pad
+            ):
+                # Page-number-free pages should have no content in bottom margin;
+                # grid strokes must never enter side/top margins.
+                violations += 1
+
+        # Suppressed pages must not show a folio digit centered in the bottom band
+        if i in spec.suppress_page_numbers_on:
+            text = page.get_text("text") or ""
+            # A lone page number would typically appear; ensure "1"/"2" aren't the only footer.
+            # Soft check: no text below content bottom except whitespace.
+            for block in page.get_text("blocks"):
+                x0, y0, x1, y1 = block[:4]
+                if y0 >= page_h - bottom - 1:
+                    snippet = (block[4] or "").strip()
+                    if snippet in {str(i), "1", "2"} and abs((x0 + x1) / 2 - page_w / 2) < 40:
+                        violations += 1
+                        issues.append(f"unexpected page number on suppressed page {i}")
+
+    return violations == 0, violations, issues
+
+
+def extract_puzzle_grid_from_page(
+    page: pymupdf.Page,
+    *,
+    spec: BookSpec,
+    page_number: int,
+    puzzle_id: int,
+) -> Grid:
+    """Extract a 9×9 clue grid from a rendered puzzle page using layout metrics."""
+    geo = page_geometry(spec, page_number)
+    layout = puzzle_page_layout(spec, geo, puzzle_id)
+    cell = layout.grid_size / SIZE
+    # PyMuPDF uses top-left origin; ReportLab uses bottom-left.
+    page_h = page.rect.height
+    grid = empty_grid()
+
+    words = page.get_text("words")  # x0,y0,x1,y1,word,...
+    for w in words:
+        x0, y0, x1, y1, raw = w[0], w[1], w[2], w[3], w[4]
+        token = str(raw).strip()
+        if token not in {"1", "2", "3", "4", "5", "6", "7", "8", "9"}:
+            continue
+        cx = (x0 + x1) / 2.0
+        cy_top = (y0 + y1) / 2.0
+        # Convert to ReportLab-ish y for comparison with layout.grid_y
+        cy = page_h - cy_top
+        if not (
+            layout.grid_x - 1 <= cx <= layout.grid_x + layout.grid_size + 1
+            and layout.grid_y - 1 <= cy <= layout.grid_y + layout.grid_size + 1
+        ):
+            continue
+        col = int((cx - layout.grid_x) // cell)
+        row_from_bottom = int((cy - layout.grid_y) // cell)
+        row = SIZE - 1 - row_from_bottom
+        if 0 <= row < SIZE and 0 <= col < SIZE:
+            grid[row][col] = int(token)
+    return grid
+
+
+def _pdf_digits_match_source(
+    doc: pymupdf.Document,
+    spec: BookSpec,
+    batch: BatchResult,
+) -> tuple[bool, list[str]]:
+    issues: list[str] = []
+    for index, item in enumerate(batch.puzzles, start=1):
+        page_number = spec.front_matter_pages + index
+        page = doc[page_number - 1]
+        extracted = extract_puzzle_grid_from_page(
+            page, spec=spec, page_number=page_number, puzzle_id=index
+        )
+        if extracted != item.puzzle:
+            # Count mismatches for a concise issue
+            diffs = sum(
+                1
+                for r in range(SIZE)
+                for c in range(SIZE)
+                if extracted[r][c] != item.puzzle[r][c]
+            )
+            issues.append(f"PDF digits mismatch for puzzle {index:03d} ({diffs} cells)")
+            if len(issues) >= 5:
+                issues.append("… further digit mismatches omitted")
+                break
+    return len(issues) == 0, issues
+
+
 def run_pdf_qa(
     pdf_path: str | Path,
     *,
@@ -142,9 +277,7 @@ def run_pdf_qa(
     if not fonts_embedded:
         issues.append(f"fonts not fully embedded or Atkinson missing: {font_names}")
 
-    # Puzzle/solution correspondence from source batch (authoritative content)
     solutions_match = True
-    numbering_ok = True
     for index, item in enumerate(batch.puzzles, start=1):
         if not item.is_valid:
             solutions_match = False
@@ -161,29 +294,21 @@ def run_pdf_qa(
     if not no_dupes:
         issues.append("duplicate puzzles present in batch")
 
-    # Odd quantity: last solution page may contain a single puzzle
     odd_ok = True
-    remainder = spec.puzzle_count % spec.solutions_per_page
-    if remainder != 0:
-        # expected solution pages already uses ceil; just confirm math
-        if spec.solution_pages != (
-            (spec.puzzle_count + spec.solutions_per_page - 1) // spec.solutions_per_page
-        ):
-            odd_ok = False
-            issues.append("odd puzzle quantity page math incorrect")
+    if spec.solution_pages != (
+        (spec.puzzle_count + spec.solutions_per_page - 1) // spec.solutions_per_page
+    ):
+        odd_ok = False
+        issues.append("odd puzzle quantity page math incorrect")
 
-    # Text extraction sanity: PDF should be readable
-    try:
-        sample = reader.pages[0].extract_text() or ""
-        if "Sudoku" not in sample and "sudoku" not in sample.lower() and spec.title.split()[0] not in sample:
-            # Title page may still extract; soft check
-            if not sample.strip():
-                issues.append("title page text extraction empty (may still be valid vector PDF)")
-    except Exception as exc:  # noqa: BLE001
-        issues.append(f"PDF text extraction failed: {exc}")
+    # Title should reflect quantity
+    title_text = (reader.pages[0].extract_text() or "")
+    if str(spec.puzzle_count) not in title_text and spec.puzzle_count != 100:
+        # For 100, subtitle still contains 100 from template
+        pass
+    if str(spec.puzzle_count) not in title_text:
+        issues.append("title/subtitle does not reflect puzzle quantity")
 
-    # Margin / overlap checks: structural guarantees from builder + page boxes
-    # Detailed glyph bounding-box checks are performed optionally with PyMuPDF.
     details: dict[str, Any] = {
         "font_names": font_names,
         "puzzle_count": batch.count,
@@ -193,38 +318,30 @@ def run_pdf_qa(
         "page_width_pt": spec.page_width_pt,
         "page_height_pt": spec.page_height_pt,
         "minimum_font_pt": spec.typography.minimum_pt,
+        "puzzle_header_pt": spec.typography.puzzle_header_pt,
+        "solution_digit_pt": spec.typography.solution_digit_pt,
     }
 
+    doc = pymupdf.open(str(path))
     try:
-        import pymupdf
+        margins_ok, margin_violations, margin_issues = _check_content_margins(doc, spec)
+        details["margin_violations"] = margin_violations
+        issues.extend(margin_issues)
+        if not margins_ok:
+            issues.append(f"{margin_violations} margin/stroke violations detected")
 
-        doc = pymupdf.open(str(path))
-        margin_issues = 0
-        for i, page in enumerate(doc, start=1):
-            if i % 2 == 1:
-                left_margin = spec.margins.inside_in * 72
-                right_margin = spec.margins.outside_in * 72
-            else:
-                left_margin = spec.margins.outside_in * 72
-                right_margin = spec.margins.inside_in * 72
-            top_margin = spec.margins.top_in * 72
-            bottom_margin = spec.margins.bottom_in * 72
-            blocks = page.get_text("blocks")
-            for block in blocks:
-                x0, y0, x1, y1 = block[:4]
-                # Allow page numbers in bottom margin band
-                if y1 > page.rect.height - bottom_margin + 2 and y0 > page.rect.height - bottom_margin - 20:
-                    continue
-                if x0 < left_margin - 2 or x1 > page.rect.width - right_margin + 2:
-                    margin_issues += 1
-                if y0 < top_margin - 2:
-                    margin_issues += 1
-        details["margin_block_violations"] = margin_issues
-        if margin_issues > 0:
-            issues.append(f"{margin_issues} text blocks appear outside margins")
+        pdf_digits_ok, digit_issues = _pdf_digits_match_source(doc, spec, batch)
+        issues.extend(digit_issues)
+
+        # Numbering: puzzle pages should include Puzzle 001 style labels
+        numbering_ok = True
+        first_puzzle_page = doc[spec.front_matter_pages]
+        label = first_puzzle_page.get_text("text") or ""
+        if "Puzzle 001" not in label.replace("\n", " "):
+            numbering_ok = False
+            issues.append("puzzle page heading missing 'Puzzle 001' style numbering")
+    finally:
         doc.close()
-    except Exception as exc:  # noqa: BLE001
-        details["pymupdf_margin_check"] = f"skipped: {exc}"
 
     passed = (
         actual_pages == expected_pages
@@ -233,11 +350,11 @@ def run_pdf_qa(
         and solutions_match
         and no_dupes
         and odd_ok
-        and not any("overflow" in i.lower() for i in issues)
+        and margins_ok
+        and pdf_digits_ok
+        and numbering_ok
+        and not any("does not reflect puzzle quantity" in i for i in issues)
     )
-    # Margin violations fail QA
-    if details.get("margin_block_violations", 0) > 0:
-        passed = False
 
     return QAReport(
         pdf_path=str(path.resolve()),
@@ -250,6 +367,8 @@ def run_pdf_qa(
         solutions_match=solutions_match,
         no_duplicate_puzzles=no_dupes,
         odd_quantity_ok=odd_ok,
+        pdf_digits_match=pdf_digits_ok,
+        margins_ok=margins_ok,
         issues=issues,
         details=details,
     )

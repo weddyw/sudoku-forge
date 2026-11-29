@@ -1,9 +1,3 @@
-Worked Example
+Worked Examples
 
-Suppose a row already contains the digits 1, 2, 3, 4, 5, 6, 7, and 8, and one cell in that row is empty.
-
-Because every row must contain each digit from 1 to 9 exactly once, the empty cell must be 9.
-
-That kind of forced placement is a naked single. Scanning for naked singles and hidden singles is enough to complete every easy puzzle in this book.
-
-Use a pencil if you like, and enjoy a calm, unhurried solve.
+The next illustrations show two beginner techniques used throughout this book. Shaded cells mark the placement you are learning.

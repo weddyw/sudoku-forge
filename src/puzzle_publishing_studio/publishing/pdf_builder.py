@@ -16,8 +16,14 @@ from puzzle_publishing_studio.publishing.fonts import (
 )
 from puzzle_publishing_studio.publishing.layout.geometry import PageGeometry, page_geometry
 from puzzle_publishing_studio.publishing.layout.grid_drawing import draw_sudoku_grid
+from puzzle_publishing_studio.publishing.layout.metrics import (
+    puzzle_page_layout,
+    solution_page_layout,
+)
+from puzzle_publishing_studio.publishing.teaching_examples import verified_teaching_examples
 from puzzle_publishing_studio.sudoku.batch import BatchConfig, BatchResult, generate_batch
 from puzzle_publishing_studio.sudoku.generator import PuzzleResult
+from puzzle_publishing_studio.sudoku.inventory import load_batch_from_json, slice_batch
 
 
 FRONT_MATTER_FILES = (
@@ -28,13 +34,34 @@ FRONT_MATTER_FILES = (
 )
 
 
+def _format_front_matter_value(value: object) -> str:
+    if value is None or value == "":
+        return "Not provided"
+    return str(value)
+
+
 def load_front_matter(spec: BookSpec) -> dict[str, str]:
+    mapping = {
+        "title": spec.title,
+        "subtitle": spec.subtitle,
+        "puzzle_count": str(spec.puzzle_count),
+        "publisher": _format_front_matter_value(spec.publisher),
+        "copyright_holder": _format_front_matter_value(spec.copyright_holder),
+        "copyright_year": _format_front_matter_value(spec.copyright_year),
+        "isbn": _format_front_matter_value(spec.isbn),
+    }
     content: dict[str, str] = {}
     for filename, key in FRONT_MATTER_FILES:
         path = Path(spec.content_dir) / filename
         if not path.exists():
             raise GenerationError(f"Missing editable front-matter file: {path}")
-        content[key] = path.read_text(encoding="utf-8").strip()
+        raw = path.read_text(encoding="utf-8").strip()
+        try:
+            content[key] = raw.format(**mapping)
+        except KeyError as exc:
+            raise GenerationError(
+                f"Unknown placeholder {exc} in front-matter file {path}"
+            ) from exc
     return content
 
 
@@ -55,23 +82,36 @@ def _draw_wrapped_text(
     font_size: float,
     leading: float,
     y_top: float,
+    bold_headings: bool = True,
 ) -> float:
     """Draw left-aligned wrapped paragraphs. Returns y after last line."""
-    canvas.setFont(font_name, font_size)
     y = y_top
     for paragraph in text.split("\n"):
         line = paragraph.rstrip()
         if not line:
-            y -= leading
+            y -= leading * 0.7
             if y < geo.content_bottom:
                 raise GenerationError("Front-matter text does not fit within margins")
             continue
-        parts = simpleSplit(line, font_name, font_size, geo.content_width)
+        headings = {
+            "Welcome to Sudoku",
+            "The Rules",
+            "Friendly Tips",
+            "Worked Examples",
+            "Naked Single",
+            "Hidden Single",
+        }
+        is_heading = bold_headings and line in headings
+        font = FONT_BOLD if is_heading else font_name
+        canvas.setFont(font, font_size)
+        parts = simpleSplit(line, font, font_size, geo.content_width)
         for part in parts:
             if y - font_size < geo.content_bottom:
                 raise GenerationError("Front-matter text does not fit within margins")
             canvas.drawString(geo.content_left, y - font_size, part)
             y -= leading
+        if is_heading:
+            y -= 4
     return y
 
 
@@ -84,6 +124,13 @@ def _draw_page_number(canvas: Canvas, geo: PageGeometry, font_size: float) -> No
     )
 
 
+def _maybe_page_number(canvas: Canvas, spec: BookSpec, geo: PageGeometry) -> None:
+    if geo.page_number in spec.suppress_page_numbers_on:
+        return
+    _assert_font_size(spec, spec.typography.minimum_pt, "page number")
+    _draw_page_number(canvas, geo, spec.typography.minimum_pt)
+
+
 def _title_page(canvas: Canvas, spec: BookSpec, geo: PageGeometry, body: str) -> None:
     _assert_font_size(spec, spec.typography.title_pt, "title")
     _assert_font_size(spec, spec.typography.subtitle_pt, "subtitle")
@@ -91,20 +138,26 @@ def _title_page(canvas: Canvas, spec: BookSpec, geo: PageGeometry, body: str) ->
     title = lines[0] if lines else spec.title
     subtitle = " ".join(lines[1:]) if len(lines) > 1 else spec.subtitle
 
-    y = geo.content_bottom + geo.content_height * 0.62
+    y = geo.content_bottom + geo.content_height * 0.68
     canvas.setFont(FONT_BOLD, spec.typography.title_pt)
-    for part in simpleSplit(title, FONT_BOLD, spec.typography.title_pt, geo.content_width):
+    for part in simpleSplit(title, FONT_BOLD, spec.typography.title_pt, geo.content_width * 0.95):
         canvas.drawCentredString(geo.width / 2.0, y, part)
-        y -= spec.typography.title_pt * 1.25
+        y -= spec.typography.title_pt * 1.2
 
-    y -= 18
+    # Decorative rule
+    y -= 10
+    canvas.setLineWidth(1.5)
+    rule_half = min(120.0, geo.content_width * 0.2)
+    canvas.line(geo.width / 2.0 - rule_half, y, geo.width / 2.0 + rule_half, y)
+    y -= 28
+
     canvas.setFont(FONT_REGULAR, spec.typography.subtitle_pt)
     for part in simpleSplit(subtitle, FONT_REGULAR, spec.typography.subtitle_pt, geo.content_width):
         canvas.drawCentredString(geo.width / 2.0, y, part)
-        y -= spec.typography.subtitle_pt * 1.3
+        y -= spec.typography.subtitle_pt * 1.35
 
     if spec.publisher:
-        y -= 36
+        y -= 40
         canvas.setFont(FONT_REGULAR, spec.typography.minimum_pt)
         canvas.drawCentredString(geo.width / 2.0, y, spec.publisher)
 
@@ -123,6 +176,66 @@ def _text_page(canvas: Canvas, spec: BookSpec, geo: PageGeometry, body: str) -> 
     )
 
 
+def _example_page(canvas: Canvas, spec: BookSpec, geo: PageGeometry, intro: str) -> None:
+    """Worked examples with vector Sudoku illustrations."""
+    _assert_font_size(spec, spec.typography.body_pt, "body")
+    y = _draw_wrapped_text(
+        canvas,
+        intro,
+        geo=geo,
+        font_name=FONT_REGULAR,
+        font_size=spec.typography.body_pt,
+        leading=spec.typography.body_pt * 1.3,
+        y_top=geo.content_bottom + geo.content_height - 4,
+    )
+    y -= 12
+    naked, hidden = verified_teaching_examples()
+    examples = (naked, hidden)
+    # Two illustration blocks stacked
+    block_height = (y - geo.content_bottom - 8) / 2.0
+    for index, example in enumerate(examples):
+        block_top = y - index * block_height
+        canvas.setFont(FONT_BOLD, spec.typography.minimum_pt)
+        canvas.drawString(geo.content_left, block_top - spec.typography.minimum_pt, example.title)
+        text_width = geo.content_width * 0.48
+        canvas.setFont(FONT_REGULAR, spec.typography.minimum_pt)
+        text_y = block_top - spec.typography.minimum_pt - 10
+        for part in simpleSplit(
+            example.explanation, FONT_REGULAR, spec.typography.minimum_pt, text_width
+        ):
+            if text_y - spec.typography.minimum_pt < geo.content_bottom:
+                raise GenerationError("Worked example text does not fit")
+            canvas.drawString(geo.content_left, text_y - spec.typography.minimum_pt, part)
+            text_y -= spec.typography.minimum_pt * 1.25
+
+        grid_size = min(geo.content_width * 0.42, block_height - 48)
+        if grid_size < 160:
+            raise GenerationError("Teaching grids are too small for 16pt digits")
+        grid_x = geo.content_left + geo.content_width - grid_size
+        grid_y = block_top - 20 - grid_size
+        if grid_y < geo.content_bottom + spec.typography.minimum_pt + 4:
+            raise GenerationError("Teaching grids overflow page margins")
+        _assert_font_size(spec, spec.typography.minimum_pt, "teaching digit")
+        draw_sudoku_grid(
+            canvas,
+            puzzle=example.grid,
+            x=grid_x,
+            y=grid_y,
+            size=grid_size,
+            digit_font_size=spec.typography.minimum_pt,
+            thin_line=spec.typography.thin_line_pt,
+            thick_line=spec.typography.thick_line_pt,
+            bold_digits=True,
+            highlight=example.highlight,
+        )
+        canvas.setFont(FONT_REGULAR, spec.typography.minimum_pt)
+        canvas.drawCentredString(
+            grid_x + grid_size / 2.0,
+            grid_y - spec.typography.minimum_pt - 2,
+            f"Answer: {example.answer}",
+        )
+
+
 def _puzzle_page(
     canvas: Canvas,
     spec: BookSpec,
@@ -130,57 +243,36 @@ def _puzzle_page(
     puzzle_id: int,
     item: PuzzleResult,
 ) -> None:
-    _assert_font_size(spec, spec.typography.header_pt, "header")
-    _assert_font_size(spec, spec.typography.puzzle_digit_pt, "puzzle digit")
+    layout = puzzle_page_layout(spec, geo, puzzle_id)
+    canvas.setFont(FONT_BOLD, spec.typography.puzzle_header_pt)
+    canvas.drawCentredString(geo.width / 2.0, layout.header_baseline_y, layout.header_text)
 
-    header = f"Puzzle {puzzle_id}"
-    canvas.setFont(FONT_BOLD, spec.typography.header_pt)
-    header_y = geo.content_bottom + geo.content_height - spec.typography.header_pt
-    canvas.drawString(geo.content_left, header_y, header)
-
-    grid_size = min(spec.grid_size_in * 72.0, geo.content_width)
-    # Leave room for header above and writing space below
-    available_height = header_y - geo.content_bottom - 28
-    if grid_size > available_height:
-        raise GenerationError(
-            f"Puzzle grid ({grid_size:.1f} pt) does not fit vertically on page "
-            f"{geo.page_number} with required margins and header"
-        )
-
-    grid_x = geo.content_left + (geo.content_width - grid_size) / 2.0
-    # Position grid with writing space underneath when possible
-    writing_space = 36.0
-    grid_y = geo.content_bottom + writing_space
-    if grid_y + grid_size > header_y - 12:
-        grid_y = header_y - 12 - grid_size
-        writing_space = grid_y - geo.content_bottom
+    canvas.setFont(FONT_REGULAR, spec.typography.difficulty_pt)
+    canvas.drawCentredString(
+        geo.width / 2.0, layout.difficulty_baseline_y, layout.difficulty_text
+    )
 
     draw_sudoku_grid(
         canvas,
         puzzle=item.puzzle,
-        x=grid_x,
-        y=grid_y,
-        size=grid_size,
+        x=layout.grid_x,
+        y=layout.grid_y,
+        size=layout.grid_size,
         digit_font_size=spec.typography.puzzle_digit_pt,
         thin_line=spec.typography.thin_line_pt,
         thick_line=spec.typography.thick_line_pt,
+        bold_digits=True,
     )
 
-    if writing_space >= 24:
-        canvas.setFont(FONT_REGULAR, spec.typography.minimum_pt)
-        canvas.drawString(
-            geo.content_left,
-            geo.content_bottom + 8,
-            "Notes:",
-        )
-        # Writing line
-        canvas.setLineWidth(0.75)
-        canvas.line(
-            geo.content_left + 70,
-            geo.content_bottom + 10,
-            geo.content_left + geo.content_width,
-            geo.content_bottom + 10,
-        )
+    canvas.setFont(FONT_REGULAR, spec.typography.minimum_pt)
+    canvas.drawString(geo.content_left, layout.notes_label_y, "Notes")
+    canvas.setLineWidth(0.75)
+    inset = max(spec.typography.thick_line_pt, 2.0)
+    for line_y in layout.notes_line_ys:
+        # Inset so stroke width stays inside configured margins
+        x0 = geo.content_left + inset
+        x1 = geo.content_left + geo.content_width - inset
+        canvas.line(x0, line_y, x1, line_y)
 
 
 def _solution_page(
@@ -189,47 +281,23 @@ def _solution_page(
     geo: PageGeometry,
     entries: list[tuple[int, PuzzleResult]],
 ) -> None:
-    _assert_font_size(spec, spec.typography.solution_digit_pt, "solution digit")
-    _assert_font_size(spec, spec.typography.header_pt, "header")
-
+    layout = solution_page_layout(spec, geo, entries)
     canvas.setFont(FONT_BOLD, spec.typography.header_pt)
-    canvas.drawString(
-        geo.content_left,
-        geo.content_bottom + geo.content_height - spec.typography.header_pt,
-        "Solutions",
-    )
+    canvas.drawCentredString(geo.width / 2.0, layout.title_baseline_y, layout.page_title)
 
-    # Two solutions stacked vertically
-    gap = 24.0
-    header_reserve = spec.typography.header_pt + 16
-    usable = geo.content_height - header_reserve - gap
-    grid_size = min(geo.content_width * 0.72, usable / max(len(entries), 1) - 20)
-    if grid_size < 180:
-        raise GenerationError(
-            f"Solution grids cannot fit on page {geo.page_number} without "
-            "reducing fonts below the configured minimum"
-        )
-
-    top = geo.content_bottom + geo.content_height - header_reserve
-    for index, (puzzle_id, item) in enumerate(entries):
-        block_top = top - index * (grid_size + gap + 18)
-        canvas.setFont(FONT_BOLD, spec.typography.minimum_pt)
-        canvas.drawString(geo.content_left, block_top - 14, f"Puzzle {puzzle_id}")
-        grid_x = geo.content_left + (geo.content_width - grid_size) / 2.0
-        grid_y = block_top - 18 - grid_size
-        if grid_y < geo.content_bottom:
-            raise GenerationError(
-                f"Solution content overflows margins on page {geo.page_number}"
-            )
+    for block, (_pid, item) in zip(layout.blocks, entries, strict=True):
+        canvas.setFont(FONT_BOLD, spec.typography.solution_label_pt)
+        canvas.drawCentredString(geo.width / 2.0, block.label_baseline_y, block.label)
         draw_sudoku_grid(
             canvas,
             puzzle=item.solution,
-            x=grid_x,
-            y=grid_y,
-            size=grid_size,
+            x=block.grid_x,
+            y=block.grid_y,
+            size=block.grid_size,
             digit_font_size=spec.typography.solution_digit_pt,
             thin_line=spec.typography.thin_line_pt,
             thick_line=spec.typography.thick_line_pt,
+            bold_digits=True,
         )
 
 
@@ -255,41 +323,36 @@ def render_book_pdf(
         str(destination),
         pagesize=(spec.page_width_pt, spec.page_height_pt),
     )
-    # Embed fonts by using them; ReportLab embeds registered TTFs used on the canvas.
     page = 1
 
-    # 1 Title
     geo = page_geometry(spec, page)
     _title_page(canvas, spec, geo, front["title"])
-    _draw_page_number(canvas, geo, spec.typography.minimum_pt)
+    _maybe_page_number(canvas, spec, geo)
     canvas.showPage()
     page += 1
 
-    # 2 Copyright
     geo = page_geometry(spec, page)
     _text_page(canvas, spec, geo, front["copyright"])
-    _draw_page_number(canvas, geo, spec.typography.minimum_pt)
+    _maybe_page_number(canvas, spec, geo)
     canvas.showPage()
     page += 1
 
-    # 3 Rules
     geo = page_geometry(spec, page)
     _text_page(canvas, spec, geo, front["rules"])
-    _draw_page_number(canvas, geo, spec.typography.minimum_pt)
+    _maybe_page_number(canvas, spec, geo)
     canvas.showPage()
     page += 1
 
-    # 4 Example
     geo = page_geometry(spec, page)
-    _text_page(canvas, spec, geo, front["example"])
-    _draw_page_number(canvas, geo, spec.typography.minimum_pt)
+    _example_page(canvas, spec, geo, front["example"])
+    _maybe_page_number(canvas, spec, geo)
     canvas.showPage()
     page += 1
 
     for index, item in enumerate(puzzles, start=1):
         geo = page_geometry(spec, page)
         _puzzle_page(canvas, spec, geo, index, item)
-        _draw_page_number(canvas, geo, spec.typography.minimum_pt)
+        _maybe_page_number(canvas, spec, geo)
         canvas.showPage()
         page += 1
 
@@ -300,14 +363,13 @@ def render_book_pdf(
         ]
         geo = page_geometry(spec, page)
         _solution_page(canvas, spec, geo, chunk)
-        _draw_page_number(canvas, geo, spec.typography.minimum_pt)
+        _maybe_page_number(canvas, spec, geo)
         canvas.showPage()
         page += 1
 
     canvas.save()
 
     expected = spec.expected_page_count
-    # page is now last+1
     actual_pages = page - 1
     if actual_pages != expected:
         destination.unlink(missing_ok=True)
@@ -323,12 +385,24 @@ def build_book_pdf(
     spec: BookSpec | None = None,
     fingerprint_db: str | Path | None = None,
     batch: BatchResult | None = None,
+    from_inventory: str | Path | None = None,
 ) -> tuple[Path, BatchResult]:
-    """Generate puzzles (unless provided) and write the interior PDF."""
+    """Write an interior PDF from inventory, provided batch, or fresh generation."""
     spec = spec or default_book_spec()
     spec.validate()
 
-    if batch is None:
+    if batch is None and from_inventory is not None:
+        inventory = load_batch_from_json(from_inventory)
+        if inventory.count < spec.puzzle_count:
+            raise GenerationError(
+                f"Inventory has {inventory.count} puzzles; need {spec.puzzle_count}"
+            )
+        batch = (
+            inventory
+            if inventory.count == spec.puzzle_count
+            else slice_batch(inventory, spec.puzzle_count)
+        )
+    elif batch is None:
         max_attempts = max(spec.puzzle_count * 25, spec.puzzle_count + 200)
         config = BatchConfig(
             quantity=spec.puzzle_count,

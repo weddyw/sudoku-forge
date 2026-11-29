@@ -98,6 +98,15 @@ def build_parser() -> argparse.ArgumentParser:
     book.add_argument("--json", type=Path, default=Path("output/sudoku_book.json"))
     book.add_argument("--qa-report", type=Path, default=Path("output/qa_report.json"))
     book.add_argument("--preview-dir", type=Path, default=Path("output/previews"))
+    book.add_argument(
+        "--from-json",
+        type=Path,
+        default=None,
+        help="Reuse a published inventory JSON instead of generating new puzzles",
+    )
+    book.add_argument("--copyright-holder", type=str, default=None)
+    book.add_argument("--copyright-year", type=int, default=None)
+    book.add_argument("--isbn", type=str, default=None)
     return parser
 
 
@@ -171,9 +180,15 @@ def _cmd_build_book(args: argparse.Namespace) -> int:
     if args.title:
         overrides["title"] = args.title
     if args.subtitle:
-        overrides["subtitle"] = args.subtitle
+        overrides["subtitle_template"] = args.subtitle
     if args.publisher:
         overrides["publisher"] = args.publisher
+    if args.copyright_holder:
+        overrides["copyright_holder"] = args.copyright_holder
+    if args.copyright_year:
+        overrides["copyright_year"] = args.copyright_year
+    if args.isbn:
+        overrides["isbn"] = args.isbn
 
     try:
         spec = default_book_spec(**overrides)
@@ -186,12 +201,17 @@ def _cmd_build_book(args: argparse.Namespace) -> int:
             args.pdf,
             spec=spec,
             fingerprint_db=args.fingerprint_db,
+            from_inventory=args.from_json,
         )
     except GenerationError as exc:
         print(f"Book build failed: {exc}", file=sys.stderr)
         return 1
 
-    export_batch_to_json(batch, args.json)
+    # Do not overwrite published inventory when rendering from it
+    if args.from_json is None:
+        export_batch_to_json(batch, args.json)
+    elif Path(args.json) != Path(args.from_json):
+        export_batch_to_json(batch, args.json)
     qa = run_pdf_qa(pdf_path, spec=spec, batch=batch)
     write_qa_report(qa, args.qa_report)
 
