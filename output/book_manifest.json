@@ -51,7 +51,7 @@
       "path": "output/sudoku_book_100_final.pdf",
       "exists": true,
       "bytes": 270265,
-      "sha256": "56194a90ece8c9df70289dfdd7bddd68776a164ae10e5207840d59509d7132f9"
+      "sha256": "a16ce7598c5847d74300af0090753cd4ea894bffbf91d0c5f4bb1afdba85e90a"
     },
     "cover_pdf": {
       "path": "output/sudoku_book_cover_final.pdf",
@@ -90,7 +90,7 @@
       "sha256": "dcde7145cd734f48fadfe6997955e9299c5b3522f4a1aba676b3a4757240bc29"
     }
   },
-  "generated_at_utc": "2026-11-29T05:00:05.025908+00:00",
+  "generated_at_utc": "2026-11-29T05:00:40.154878+00:00",
   "extra": {
     "phase": "3.1",
     "kdp_template_verification": "formula-only; official template download unavailable"
