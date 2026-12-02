@@ -1,0 +1,6 @@
+{copyright_line}
+
+All rights reserved. No part of this book may be reproduced or transmitted in any form or by any means without written permission of the copyright holder, except for brief quotations used in reviews.
+
+This puzzle book is intended for entertainment and personal skill practice. No medical or therapeutic claims are made.
+{optional_publication_block}

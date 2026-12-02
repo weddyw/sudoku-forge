@@ -1,0 +1,48 @@
+{
+  "pdf_path": "/agent/repos/sudoku-forge/output/sudoku_book_cover_final.pdf",
+  "passed": true,
+  "issues": [],
+  "details": {
+    "page_count": 154,
+    "trim_width_in": 8.5,
+    "trim_height_in": 11.0,
+    "bleed_in": 0.125,
+    "spine_factor_in": 0.002252,
+    "spine_width_in": 0.346808,
+    "full_width_in": 17.596808,
+    "full_height_in": 11.25,
+    "paper": "white",
+    "ink": "black",
+    "expected_spine_154": 0.346808,
+    "expected_full_width_154": 17.596808,
+    "expected_full_height": 11.25,
+    "brand": null,
+    "author": "Ellis Ponderlane",
+    "selling_price": "$11.99",
+    "isbn_note": "Free KDP ISBN",
+    "finish": "matte",
+    "cover_puzzle_id": 1,
+    "barcode_zone_pt": [
+      459.0,
+      27.0,
+      603.0,
+      113.39999999999999
+    ],
+    "kdp_template_verification": "Official interactive KDP cover-calculator template download could not be completed in this environment (calculator page returned a system error / requires authenticated interactive download). Dimensions were verified against published KDP formulas (help topic G201953020): white paper spine = pages \u00d7 0.002252; full wrap = bleed + trim + spine + trim + bleed; bleed = 0.125 in.",
+    "size_ok": true,
+    "right_bleed_ok": true,
+    "right_bleed_details": {
+      "samples": 51,
+      "white_hits": 0,
+      "teal_hits": 48,
+      "right_edge_px": 2533,
+      "bleed_px_sampled": 17,
+      "pixmap_size": [
+        2534,
+        1620
+      ]
+    },
+    "front_author_inside_trim": true,
+    "thumbnail_ok": true
+  }
+}

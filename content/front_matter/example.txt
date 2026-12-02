@@ -1,0 +1,3 @@
+Worked Examples
+
+The next illustrations show two beginner techniques used throughout this book. Shaded cells mark the placement you are learning.

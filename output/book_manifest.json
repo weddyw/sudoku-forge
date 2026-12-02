@@ -1,0 +1,98 @@
+{
+  "product": {
+    "brand": null,
+    "title": "Big & Easy Sudoku for Seniors",
+    "subtitle": "100 Large-Print Puzzles for Beginners with Easy-to-Read Solutions",
+    "author": "Ellis Ponderlane",
+    "copyright_holder": null,
+    "copyright_year": null,
+    "trim_in": [
+      8.5,
+      11.0
+    ],
+    "ink": "black",
+    "paper": "white",
+    "finish": "matte",
+    "isbn_note": "Free KDP ISBN",
+    "selling_price": "$11.99",
+    "puzzle_count": 100,
+    "locked_interior_page_count": 154
+  },
+  "interior": {
+    "expected_pages": 154,
+    "front_matter_pages": 4,
+    "puzzle_pages": 100,
+    "solution_pages": 50,
+    "footer_min_edge_clearance_in": 0.25,
+    "margins_in": {
+      "inside": 0.75,
+      "outside": 0.625,
+      "top": 0.75,
+      "bottom": 0.75
+    }
+  },
+  "cover": {
+    "page_count": 154,
+    "trim_width_in": 8.5,
+    "trim_height_in": 11.0,
+    "bleed_in": 0.125,
+    "spine_factor_in": 0.002252,
+    "spine_width_in": 0.346808,
+    "full_width_in": 17.596808,
+    "full_height_in": 11.25,
+    "paper": "white",
+    "ink": "black",
+    "expected_spine_154": 0.346808,
+    "expected_full_width_154": 17.596808,
+    "expected_full_height": 11.25
+  },
+  "files": {
+    "interior_pdf": {
+      "path": "output/sudoku_book_100_final.pdf",
+      "exists": true,
+      "bytes": 270381,
+      "sha256": "267301a889ae3bb2e409cb520f37705b3925fb07d37797e6e52639dbd8b4dd1e"
+    },
+    "cover_pdf": {
+      "path": "output/sudoku_book_cover_final.pdf",
+      "exists": true,
+      "bytes": 29453,
+      "sha256": "f921caec6a14e80a2569cdda95dda4e21923e24ce2c61fba27145cc4f3128b98"
+    },
+    "inventory_json": {
+      "path": "output/sudoku_book_100.json",
+      "exists": true,
+      "bytes": 310648,
+      "sha256": "de15de9a59c70ef979c4dfee4d962c66b66417ad85389283cddca2fa02508457"
+    },
+    "interior_qa": {
+      "path": "output/qa_report_final.json",
+      "exists": true,
+      "bytes": 805,
+      "sha256": "ad114d800cc2c4574f7d03834a339524aef4b6fb04c5f6ebb4545a25bd9a3163"
+    },
+    "cover_qa": {
+      "path": "output/cover_qa_report_final.json",
+      "exists": true,
+      "bytes": 1529,
+      "sha256": "843df004a7b199a88f42d4fa7cca40e23d95768599b266f75c6b868f4e0832eb"
+    },
+    "front_preview": {
+      "path": "output/sudoku_front_cover_final.png",
+      "exists": true,
+      "bytes": 109539,
+      "sha256": "713364b2d53e1e7dc2b5c1a3de5be04af237edd6a857ba1c6943821c1753fc0c"
+    },
+    "wrap_preview": {
+      "path": "output/sudoku_cover_full_wrap_final.png",
+      "exists": true,
+      "bytes": 142746,
+      "sha256": "27d3907397bb7651d14b7d1c3d4fce23ba116c28be896b8904a0eefb7a53036e"
+    }
+  },
+  "generated_at_utc": "2026-12-02T02:27:40.413819+00:00",
+  "extra": {
+    "phase": "final-kdp-upload",
+    "pen_name": "Ellis Ponderlane"
+  }
+}
