@@ -1,5 +1,5 @@
 {
-  "pdf_path": "/agent/repos/tmp-5e4c028c71cd60db/output/sudoku_book_100_final.pdf",
+  "pdf_path": "/agent/repos/sudoku-forge/output/sudoku_book_100_final.pdf",
   "passed": true,
   "expected_pages": 154,
   "actual_pages": 154,

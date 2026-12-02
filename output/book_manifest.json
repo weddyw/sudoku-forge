@@ -51,13 +51,13 @@
       "path": "output/sudoku_book_100_final.pdf",
       "exists": true,
       "bytes": 270381,
-      "sha256": "b3baff689e2f330799b3c023963958439add3deca4291f9e76b36f5af62488d4"
+      "sha256": "267301a889ae3bb2e409cb520f37705b3925fb07d37797e6e52639dbd8b4dd1e"
     },
     "cover_pdf": {
       "path": "output/sudoku_book_cover_final.pdf",
       "exists": true,
       "bytes": 29453,
-      "sha256": "690d54c0b84eecd6f5faa78a1d57eb25a198d04f89282af2994779526e878886"
+      "sha256": "f921caec6a14e80a2569cdda95dda4e21923e24ce2c61fba27145cc4f3128b98"
     },
     "inventory_json": {
       "path": "output/sudoku_book_100.json",
@@ -68,31 +68,31 @@
     "interior_qa": {
       "path": "output/qa_report_final.json",
       "exists": true,
-      "bytes": 813,
-      "sha256": "7af7d206dc62a81111c54c53e4b3b27a0cec445da3552903384635d070e8f885"
+      "bytes": 805,
+      "sha256": "ad114d800cc2c4574f7d03834a339524aef4b6fb04c5f6ebb4545a25bd9a3163"
     },
     "cover_qa": {
       "path": "output/cover_qa_report_final.json",
       "exists": true,
-      "bytes": 1537,
-      "sha256": "5ca61ba8d28fb98d7d757af4424bd4bd01889cd7002c4aae0acf916a4fb7c505"
+      "bytes": 1529,
+      "sha256": "843df004a7b199a88f42d4fa7cca40e23d95768599b266f75c6b868f4e0832eb"
     },
     "front_preview": {
       "path": "output/sudoku_front_cover_final.png",
       "exists": true,
-      "bytes": 28326,
-      "sha256": "cc51248703bda7aac2ac0d66fda80b573405bf4373fbe95aae8d4eb3cfbcebdd"
+      "bytes": 109539,
+      "sha256": "713364b2d53e1e7dc2b5c1a3de5be04af237edd6a857ba1c6943821c1753fc0c"
     },
     "wrap_preview": {
       "path": "output/sudoku_cover_full_wrap_final.png",
       "exists": true,
-      "bytes": 35821,
-      "sha256": "68ad0bc6289796600e6224e775c8b9bafbdf780506abdef414e3290c9e0e905e"
+      "bytes": 142746,
+      "sha256": "27d3907397bb7651d14b7d1c3d4fce23ba116c28be896b8904a0eefb7a53036e"
     }
   },
-  "generated_at_utc": "2026-11-29T05:44:24.731239+00:00",
+  "generated_at_utc": "2026-12-02T02:27:40.413819+00:00",
   "extra": {
-    "phase": "brand-removal",
+    "phase": "final-kdp-upload",
     "pen_name": "Ellis Ponderlane"
   }
 }
